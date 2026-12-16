@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#06050B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SGP A-Frame Tracker</title>
+<link rel="icon" type="image/png" href="img/favicon.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="lib/MarkerCluster.css">
+<link rel="stylesheet" href="lib/MarkerCluster.Default.css">
+<style>@font-face{font-family:'Space Grotesk';font-style:normal;font-display:swap;font-weight:400;src:url(fonts/space-grotesk-1.woff2) format('woff2');}@font-face{font-family:'Space Grotesk';font-style:normal;font-display:swap;font-weight:500;src:url(fonts/space-grotesk-2.woff2) format('woff2');}@font-face{font-family:'Space Grotesk';font-style:normal;font-display:swap;font-weight:600;src:url(fonts/space-grotesk-3.woff2) format('woff2');}@font-face{font-family:'Space Grotesk';font-style:normal;font-display:swap;font-weight:700;src:url(fonts/space-grotesk-4.woff2) format('woff2');}</style>
+<style id="app-css">
+/* SGP A-Frame Tracker - styled to match the Stock & Purchasing app (sgpltd.github.io/stockcount)
+   near-black #06050B, off-white #F7F7F7, cobalt #041CFF, gold #E2BB17, navy #0F223F, Space Grotesk headings, square corners */
+:root{--ink:#06050B;--ink2:#17161F;--off:#F7F7F7;--line:#E1E4EB;--line2:#D3D7E0;--cobalt:#041CFF;--cobalt-dk:#0216C2;--cobalt-pal:#F1F3FF;
+  --gold:#E2BB17;--gold-pal:#FBF3D2;--navy:#0F223F;--text:#1E2A3D;--muted:#5A6678;--smoke:#8896A8;--red:#C62828;--red-pal:#FDECEC;--green:#1E8E4E;--green-pal:#E8F8EF;--amber:#B8860B;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:var(--off);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;letter-spacing:.01em;font-size:15px;}
+h1,h2,h3,.sg{font-family:'Space Grotesk','Segoe UI',system-ui,sans-serif;font-weight:600;letter-spacing:0;}
+button,input,select,textarea{font:inherit;color:inherit;}
+.hidden{display:none!important;}
+a{color:var(--cobalt);}
+
+/* header */
+.hd{background:var(--ink) url(img/sgp-logo.png) no-repeat right 18px center/auto 28px;color:#fff;padding:12px 150px 12px 16px;position:relative;}
+@media(max-width:640px){.hd{background-position:right 14px top 14px;background-size:auto 22px;padding-right:16px;}}
+.hd-top{display:flex;justify-content:space-between;align-items:center;min-height:18px;}
+.hd-back{color:#B9B8C2;font-size:.75rem;cursor:pointer;background:none;border:0;padding:2px 0;}
+.hd-back:hover{color:#fff;}
+.hd-eb{font-family:'Space Grotesk',sans-serif;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#B9B8C2;margin-top:4px;}
+.hd h1{font-size:1.2rem;margin-top:2px;}
+.hd .sub{color:#B9B8C2;font-size:.78rem;margin-top:2px;}
+.gold-bar{height:4px;background:var(--gold);}
+.tabs{display:flex;background:var(--ink2);overflow-x:auto;position:sticky;top:0;z-index:400;}
+.tab{flex:1;min-width:max-content;padding:10px 14px;color:#B9B8C2;font-size:.8rem;font-weight:600;border:0;background:none;cursor:pointer;border-bottom:3px solid transparent;}
+.tab.on{color:#fff;border-bottom-color:var(--gold);}
+
+/* start screen (matches stockcount) */
+.band{background:var(--ink);padding:30px max(20px,calc((100vw - 944px)/2)) 36px;color:#fff;}
+.band .logo{height:46px;display:block;margin:0 0 26px -6px;}
+.band .eb{font-family:'Space Grotesk',sans-serif;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;}
+.band .eb span{display:inline-block;padding-bottom:6px;border-bottom:2px solid var(--gold);}
+.band h1{font-size:2.2rem;line-height:1.15;margin:0 0 8px;}
+.band h1 .hl{color:var(--gold);}
+.band .sub{color:#B9B8C2;font-size:.95rem;}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;}
+.stat{border:1px solid #2A2933;padding:10px 14px;min-width:120px;cursor:pointer;}
+.stat b{display:block;font-family:'Space Grotesk',sans-serif;font-size:1.6rem;font-weight:600;color:#fff;}
+.stat span{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:#B9B8C2;}
+.stat.warn b{color:var(--gold);}
+.body{max-width:980px;margin:0 auto;padding:30px 18px 10px;}
+.gh{font-family:'Space Grotesk',sans-serif;font-size:.78rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);border-bottom:2px solid var(--cobalt);padding-bottom:6px;margin:0 2px 16px;display:inline-block;}
+.gh.gold{border-bottom-color:var(--gold);}
+.cards{display:grid;gap:14px;grid-template-columns:1fr;margin-bottom:26px;}
+@media(min-width:700px){.cards.two{grid-template-columns:repeat(2,1fr);}.cards.three{grid-template-columns:repeat(3,1fr);}}
+.card{display:flex;align-items:center;gap:14px;padding:20px 18px;background:#fff;border:1px solid var(--line);cursor:pointer;position:relative;text-align:left;width:100%;}
+.card::before{content:"";position:absolute;left:-1px;top:-1px;bottom:-1px;width:4px;background:transparent;transition:background .15s;}
+.card:hover{box-shadow:0 10px 26px rgba(6,5,11,.10);border-color:var(--line2);}
+.card:hover::before{background:var(--cobalt);}
+.card .ic{flex:none;width:48px;height:48px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;}
+.card.g .ic{color:var(--gold);}
+.card .tx{flex:1;min-width:0;}
+.card .tt{display:block;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.1rem;color:var(--ink);margin-bottom:3px;}
+.card .ds{display:block;font-size:.8rem;color:var(--muted);line-height:1.45;}
+.card .go{font-size:1.4rem;color:var(--ink);}
+.card:hover .go{color:var(--cobalt);}
+.foot{text-align:center;color:var(--muted);font-size:.78rem;padding:6px 0 28px;}
+.foot button{background:none;border:0;color:var(--cobalt);cursor:pointer;text-decoration:underline;font-size:.78rem;}
+
+/* generic bits */
+.wrap{max-width:980px;margin:0 auto;padding:14px 12px 90px;}
+.panel{background:#fff;border:1px solid var(--line);border-radius:4px;padding:14px;margin-bottom:12px;}
+.lbl{display:block;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:5px;}
+.in,select.in,textarea.in{width:100%;padding:11px 12px;border:1.5px solid var(--line2);border-radius:2px;background:var(--off);font-size:1rem;outline:none;}
+.in:focus{border-color:var(--cobalt);background:#fff;}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+.row>*{flex:1;}
+.fld{margin-bottom:12px;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);border-radius:2px;font-weight:600;font-size:.88rem;cursor:pointer;}
+.btn:hover{border-color:var(--cobalt);color:var(--cobalt);}
+.btn.pri{background:var(--cobalt);border-color:var(--cobalt);color:#fff;}
+.btn.pri:hover{background:var(--cobalt-dk);border-color:var(--cobalt-dk);color:#fff;}
+.btn.sm{padding:6px 10px;font-size:.78rem;}
+.btn.big{width:100%;padding:16px;font-size:1.05rem;}
+.btn:disabled{opacity:.45;cursor:default;}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.chip{padding:6px 12px;border:1.5px solid var(--line2);background:#fff;border-radius:2px;font-size:.78rem;font-weight:600;cursor:pointer;color:var(--muted);}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+.note{padding:10px 12px;border-left:3px solid var(--cobalt);background:var(--cobalt-pal);font-size:.85rem;margin-bottom:12px;}
+.note.warn{border-left-color:var(--gold);background:var(--gold-pal);}
+.note.bad{border-left-color:var(--red);background:var(--red-pal);}
+.note.ok{border-left-color:var(--green);background:var(--green-pal);}
+.muted{color:var(--muted);font-size:.82rem;}
+.badge{display:inline-block;padding:2px 8px;font-size:.72rem;font-weight:700;border-radius:2px;background:var(--off);color:var(--muted);border:1px solid var(--line);white-space:nowrap;}
+.badge.over{background:var(--red-pal);color:var(--red);border-color:#F5C2C2;}
+.badge.warn{background:var(--gold-pal);color:#7A5C00;border-color:#EBD887;}
+.badge.inv{background:#EEF0F4;color:var(--navy);border-color:#C9D0DC;}
+.badge.out{background:var(--cobalt-pal);color:var(--cobalt);border-color:#DCE0FA;}
+.badge.yard{background:var(--green-pal);color:var(--green);border-color:#BFE6CF;}
+.badge.credit{background:#FFF0D6;color:#B45309;border-color:#F2D2A0;}
+table.t{width:100%;border-collapse:collapse;background:#fff;font-size:.85rem;}
+.t th{text-align:left;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px;border-bottom:2px solid var(--ink);background:#fff;position:sticky;top:0;}
+.t td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top;}
+.t tr.click{cursor:pointer;}
+.t tr.click:hover td{background:var(--cobalt-pal);}
+.t td.num,.t th.num{text-align:right;}
+.t tfoot td{font-weight:700;border-top:2px solid var(--ink);}
+.tscroll{overflow:auto;border:1px solid var(--line);border-radius:4px;}
+
+/* customer cards (frames out) */
+.cust{background:#fff;border:1px solid var(--line);border-radius:4px;margin-bottom:8px;}
+.cust.over{border-left:4px solid var(--red);}
+.cust-h{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;}
+.cust-h .nm{flex:1;font-weight:600;}
+.cust-b{border-top:1px solid var(--line);padding:4px 14px 12px;}
+.fr{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap;}
+.fr:last-child{border-bottom:0;}
+.fr .id{font-family:'Space Grotesk',sans-serif;font-weight:600;min-width:100px;}
+.fr .meta{flex:1;color:var(--muted);font-size:.8rem;min-width:180px;}
+
+/* scan screen */
+.scan-id{background:#fff;border:1px solid var(--line);border-left:4px solid var(--gold);padding:14px;margin-bottom:12px;}
+.scan-id .k{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+.scan-id .v{font-family:'Space Grotesk',sans-serif;font-size:2rem;font-weight:600;color:var(--ink);line-height:1.1;}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.act{background:#fff;border:1.5px solid var(--line2);border-radius:2px;padding:16px 8px;text-align:center;cursor:pointer;}
+.act svg{display:block;margin:0 auto 6px;}
+.act b{display:block;font-family:'Space Grotesk',sans-serif;font-size:1rem;}
+.act span{font-size:.72rem;color:var(--muted);}
+.act.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+.act.on span{color:#B9B8C2;}
+.gps{padding:10px 12px;font-size:.85rem;border:1px solid var(--line);background:#fff;margin-bottom:12px;}
+.gps.ok{border-left:3px solid var(--green);}
+.gps.wait{border-left:3px solid var(--gold);}
+.gps.bad{border-left:3px solid var(--red);}
+.done{text-align:center;padding:30px 10px;}
+.done .tick{width:72px;height:72px;margin:0 auto 14px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:2.4rem;}
+.sticky-foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px;z-index:300;}
+.sticky-foot .inner{max-width:980px;margin:0 auto;display:flex;gap:10px;align-items:center;}
+
+#map{height:calc(100vh - 210px);min-height:380px;border:1px solid var(--line);}
+.marker-cluster,.marker-cluster div{background:rgba(6,5,11,.25)!important;}
+.marker-cluster div{background:#06050B!important;color:#fff;font-family:'Space Grotesk',sans-serif;font-weight:600;}
+.pin{width:16px;height:16px;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4);}
+
+/* overlay + toast */
+#busy{position:fixed;inset:0;background:rgba(6,5,11,.45);z-index:2000;display:flex;align-items:center;justify-content:center;}
+#busy div{background:#fff;padding:18px 22px;border-left:4px solid var(--gold);font-weight:600;max-width:320px;}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;z-index:2100;font-size:.88rem;max-width:90vw;border-left:4px solid var(--gold);}
+.modal-bg{position:fixed;inset:0;background:rgba(6,5,11,.45);z-index:1500;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto;}
+.modal{background:#fff;max-width:640px;width:100%;border-top:4px solid var(--gold);padding:18px;}
+.modal h3{margin-bottom:10px;}
+.prog{height:6px;background:var(--line);margin:10px 0;}
+.prog div{height:100%;background:var(--cobalt);width:0;transition:width .2s;}
+@media print{.noprint{display:none!important;}body{background:#fff;}}
+.qrsheet{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;padding:8mm;background:#fff;}
+.qrl{border:1px solid #000;padding:4mm;text-align:center;page-break-inside:avoid;}
+.qrl svg{width:38mm;height:38mm;}
+.qrl b{display:block;font-family:'Space Grotesk',sans-serif;font-size:14pt;margin-top:2mm;}
+.qrl span{font-size:7pt;color:#444;}
+</style>
+</head>
+<body>
+
+<!-- SIGN IN -->
+<div id="v-signin" class="hidden">
+  <div class="band">
+    <img class="logo" alt="SGP Specialist Glass Products" src="img/sgp-logo.png">
+    <div class="eb"><span>Specialist Glass Products</span></div>
+    <h1>A-Frame <span class="hl">Tracker</span></h1>
+    <div class="sub" id="signin-sub">Sign in with your SGP Microsoft account to carry on.</div>
+  </div>
+  <div class="body">
+    <div id="signin-frame" class="note hidden"></div>
+    <button class="btn pri big" onclick="signIn()">Sign in with Microsoft</button>
+    <p class="muted" style="margin-top:14px">Drivers: use the driver login you were given. You'll only need to do this now and again.</p>
+  </div>
+</div>
+
+<!-- HOME (office) -->
+<div id="v-home" class="hidden">
+  <div class="band">
+    <img class="logo" alt="SGP Specialist Glass Products" src="img/sgp-logo.png">
+    <div class="eb"><span>Specialist Glass Products</span></div>
+    <h1>A-Frame <span class="hl">Tracker</span></h1>
+    <div class="sub">Where every frame is, who's got it, and what needs invoicing.</div>
+    <div class="stats" id="home-stats"></div>
+  </div>
+  <div class="body">
+    <div class="gh gold">Day to day</div>
+    <div class="cards two">
+      <button class="card" onclick="go('out')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2zM13 10h4l4 3v3h-8z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></span><span class="tx"><span class="tt">Frames out</span><span class="ds">Who's got which frames, grouped by customer, oldest first &middot; send statements</span></span><span class="go">&#8250;</span></button>
+      <button class="card" onclick="go('map')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span class="tx"><span class="tt">Map</span><span class="ds">Where frames were last scanned &middot; plan collections by area</span></span><span class="go">&#8250;</span></button>
+    </div>
+    <div class="gh">Office</div>
+    <div class="cards three">
+      <button class="card g" onclick="go('invoice')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6.5A4 4 0 0 0 8.5 8.5V12c0 3-1 5-2.5 7h12"/><path d="M6 12.5h8"/></svg></span><span class="tx"><span class="tt">Invoicing</span><span class="ds">Frames past 30 days, mark as invoiced, credits due, totals</span></span><span class="go">&#8250;</span></button>
+      <button class="card" onclick="go('frames')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></span><span class="tx"><span class="tt">All frames</span><span class="ds">Search any frame, see its history, print QR codes</span></span><span class="go">&#8250;</span></button>
+      <button class="card" onclick="go('customers')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg></span><span class="tx"><span class="tt">Customers</span><span class="ds">Customer emails for delivery and statement emails</span></span><span class="go">&#8250;</span></button>
+    </div>
+    <div class="gh">Scan</div>
+    <div class="cards two">
+      <button class="card g" onclick="manualScan()"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></span><span class="tx"><span class="tt">Log a frame by hand</span><span class="ds">For a damaged tag, or logging from the office</span></span><span class="go">&#8250;</span></button>
+      <button class="card" onclick="go('settings')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span><span class="tx"><span class="tt">Prices, drivers &amp; settings</span><span class="ds">Shortcuts to the SharePoint lists behind the tracker</span></span><span class="go">&#8250;</span></button>
+    </div>
+  </div>
+  <div class="foot"><span id="who"></span> &middot; <button onclick="signOut()">Sign out</button></div>
+</div>
+
+<!-- OFFICE SECTIONS share one header + tabs -->
+<div id="v-office" class="hidden">
+  <div class="hd"><div class="hd-top"><button class="hd-back" onclick="go('home')">&#8592; Home</button><button class="hd-back" onclick="refresh()">&#8635; Refresh</button></div>
+    <div class="hd-eb">A-Frame Tracker</div><h1 id="office-title">Frames out</h1></div>
+  <div class="gold-bar"></div>
+  <div class="tabs" id="tabs">
+    <button class="tab" data-v="out" onclick="go('out')">Frames out</button>
+    <button class="tab" data-v="map" onclick="go('map')">Map</button>
+    <button class="tab" data-v="invoice" onclick="go('invoice')">Invoicing</button>
+    <button class="tab" data-v="frames" onclick="go('frames')">All frames</button>
+    <button class="tab" data-v="customers" onclick="go('customers')">Customers</button>
+  </div>
+  <div class="wrap" id="office-body"></div>
+</div>
+
+<!-- SCAN -->
+<div id="v-scan" class="hidden">
+  <div class="hd"><div class="hd-top"><button class="hd-back office-only" onclick="go('home')">&#8592; Home</button><span></span></div>
+    <div class="hd-eb">A-Frame Tracker</div><h1>Log a frame</h1></div>
+  <div class="gold-bar"></div>
+  <div class="wrap" id="scan-body"></div>
+</div>
+
+<!-- SETUP (one-off, open with #setup) -->
+<div id="v-setup" class="hidden">
+  <div class="hd"><div class="hd-top"><button class="hd-back" onclick="location.hash='';go('home')">&#8592; Home</button><span></span></div>
+    <div class="hd-eb">A-Frame Tracker</div><h1>One-off setup</h1></div>
+  <div class="gold-bar"></div>
+  <div class="wrap" id="setup-body"></div>
+</div>
+
+<div id="busy" class="hidden"><div id="busy-msg">Loading&hellip;</div></div>
+<div id="toast" class="hidden"></div>
+<div id="modal"></div>
+
+<script src="lib/msal-browser.min.js"></script>
+<script src="lib/leaflet.js"></script>
+<script src="lib/leaflet.markercluster.js"></script>
+<script src="lib/qrcode.js"></script>
+<script>
+/* ================================================================
+   SGP A-FRAME TRACKER  (Microsoft 365 version)
+   Data lives in SharePoint lists on the SGPProduction site.
+   Sign-in uses the same app registration as the Stock & Purchasing app.
+   Everyday changes (prices, drivers, customer emails, settings) are made
+   in the SharePoint lists, not in this file.
+   ================================================================ */
+const CONFIG={
+  tenantId:'8bd55772-7872-4e5f-8dbd-223dbc3cdf88',
+  clientId:'6d8a2eaa-f0d9-4121-9d1d-12474d88198a',
+  siteUrl:'https://specialistglassproductsltd.sharepoint.com/sites/SGPProduction',
+  redirectUri:'https://sgpltd.github.io/frames/',   // must be added to the app registration
+  appUrl:'https://sgpltd.github.io/frames/',        // what the QR codes point at
+};
+const LISTS={frames:'Frames',scans:'Frame Scans',customers:'Frame Customers',types:'Frame Types',drivers:'Frame Drivers',settings:'Frame Settings'};
+/* column definitions - used by setup to create the lists, and by the app to read/write */
+const SCHEMA={
+  frames:[['FrameType','text'],['Status','text'],['Customer','text'],['DateOut','date'],['LastScan','date'],['LastAction','text'],['Location','text'],['Latitude','number'],['Longitude','number'],['InvoicedDate','date'],['CreditDue','bool'],['Notes','note']],
+  scans:[['Action','text'],['Customer','text'],['Driver','text'],['JobNumber','text'],['Notes','note'],['Location','text'],['Latitude','number'],['Longitude','number'],['ScannedAt','date'],['ScannedBy','text'],['EmailSent','text'],['ReturnedAfterInvoice','bool']],
+  customers:[['Email','text'],['Phone','text']],
+  types:[['Price','number']],
+  drivers:[],
+  settings:[['Value','text'],['Notes','note']],
+};
+const TITLE_NAME={frames:'Frame ID',scans:'Frame ID',customers:'Customer',types:'Frame Type',drivers:'Driver',settings:'Setting'};
+const DEFAULT_SETTINGS={
+  DriverAccounts:['','Email address(es) of the generic driver login, comma separated. These accounts only ever see the scan screen.'],
+  SendFrom:['','Shared mailbox customer emails come from, e.g. a frames@ shared mailbox. The sender needs Send As on it. Leave blank to send from whoever is signed in.'],
+  ReplyTo:['','Where customer replies go, e.g. the office or accounts email.'],
+  InvoiceNotify:['','Who gets the summary email when frames are marked as invoiced. Blank = whoever marks them.'],
+  OverdueDays:['30','Days out before a frame is due for invoicing.'],
+  WarnDays:['14','Days out before a frame shows amber.'],
+  OfficePhone:['01484 647744','Shown to drivers and customers.'],
+};
+const DEFAULT_TYPES={'1200-S':80,'1200-T':90,'2100-S':100,'2100-T':120,'3100-S':160,'3100-T':180,'Steel':1000,'Bespoke':500};
+const GRAPH='https://graph.microsoft.com/v1.0';
+const SCOPES=['Sites.ReadWrite.All','Mail.Send'];
+const ACTIONS=[
+  {k:'Out',t:'Delivery',d:'Frame going out to a customer',i:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2zM13 10h4l4 3v3h-8z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>'},
+  {k:'Returned',t:'Collection',d:'Frame coming back from a customer',i:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>'},
+  {k:'In Yard',t:'In Yard',d:'Frame checked in at SGP',i:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-7h6v7"/></svg>'},
+  {k:'Scrap',t:'Scrap',d:'Frame broken / written off',i:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>'},
+];
+
+let pca=null,account=null,SITE=null,ROLE='office';
+const LID={},COLS={};
+const D={frames:[],customers:[],types:{},drivers:[],settings:{},loaded:false};
+let VIEW='home',map=null,mapLayer=null;
+
+/* ---------- small helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const norm=s=>String(s||'').trim().toLowerCase();
+const fmtD=d=>d?new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const fmtDT=d=>d?new Date(d).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const money=n=>'£'+(Number(n)||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const daysSince=d=>d?Math.floor((Date.now()-new Date(d).getTime())/86400000):0;
+const typeOf=id=>{const p=String(id||'').split('-');return p.length>1?p.slice(0,-1).join('-'):String(id||'');};
+const setting=k=>(D.settings[k]!==undefined&&D.settings[k]!==''?D.settings[k]:DEFAULT_SETTINGS[k][0]);
+const overdueDays=()=>parseInt(setting('OverdueDays'))||30;
+const warnDays=()=>parseInt(setting('WarnDays'))||14;
+function busy(m){if(m){$('busy-msg').textContent=m;$('busy').classList.remove('hidden');}else $('busy').classList.add('hidden');}
+let toastT=null;
+function toast(m,ms){const t=$('toast');t.textContent=m;t.classList.remove('hidden');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),ms||3500);}
+function show(v){['v-signin','v-home','v-office','v-scan','v-setup'].forEach(x=>$(x).classList.toggle('hidden',x!==v));window.scrollTo(0,0);}
+function modal(html){$('modal').innerHTML=html?'<div class="modal-bg" onclick="if(event.target===this)modal()"><div class="modal">'+html+'</div></div>':'';}
+function priceOf(id,type){const t=type||typeOf(id);return Number(D.types[t]??DEFAULT_TYPES[t]??0);}
+function ageBadge(days){const c=days>=overdueDays()?'over':days>=warnDays()?'warn':'';return '<span class="badge '+c+'">'+days+'d</span>';}
+function statusBadge(s){const m={'Out':'out','In Yard':'yard','Returned':'yard','Scrap':''};return '<span class="badge '+(m[s]??'')+'">'+esc(s||'—')+'</span>';}
+const inIframe=(()=>{try{return window.self!==window.top;}catch(e){return true;}})();
+
+/* ---------- sign in ---------- */
+async function initAuth(){
+  pca=new msal.PublicClientApplication({auth:{clientId:CONFIG.clientId,authority:'https://login.microsoftonline.com/'+CONFIG.tenantId,redirectUri:CONFIG.redirectUri,navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage'}});
+  await pca.initialize();
+  const res=await pca.handleRedirectPromise().catch(e=>{console.error(e);return null;});
+  if(res&&res.account)account=res.account;
+  if(!account){const a=pca.getAllAccounts();if(a.length)account=a[0];}
+  if(account)pca.setActiveAccount(account);
+}
+async function signIn(){
+  if(inIframe){try{const r=await pca.loginPopup({scopes:SCOPES});account=r.account;pca.setActiveAccount(account);await start();}catch(e){toast('Sign-in was cancelled or blocked: '+e.message,6000);}return;}
+  pca.loginRedirect({scopes:SCOPES});
+}
+function signOut(){if(!confirm('Sign out of the frame tracker on this device?'))return;pca.logoutRedirect({account,postLogoutRedirectUri:CONFIG.redirectUri});}
+async function token(scopes){
+  scopes=scopes||SCOPES;
+  try{return (await pca.acquireTokenSilent({scopes,account})).accessToken;}
+  catch(e){
+    if(inIframe||scopes!==SCOPES){const r=await pca.acquireTokenPopup({scopes,account});return r.accessToken;}
+    saveDraft();pca.acquireTokenRedirect({scopes,account});throw new Error('Signing in again…');
+  }
+}
+
+/* ---------- Graph ---------- */
+async function g(path,opt={},scopes){
+  const tk=await token(scopes);
+  for(let tries=0;;tries++){
+    const r=await fetch(path.startsWith('http')?path:GRAPH+path,{method:opt.method||'GET',headers:Object.assign({'Authorization':'Bearer '+tk,'Content-Type':'application/json'},opt.headers||{}),body:opt.body?JSON.stringify(opt.body):undefined});
+    if((r.status===429||r.status===503)&&tries<4){await sleep((parseInt(r.headers.get('Retry-After'))||2)*1000);continue;}
+    if(r.status===204||r.status===202)return {};
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const m=(j.error&&j.error.message)||r.statusText;const err=new Error(m);err.status=r.status;throw err;}
+    return j;
+  }
+}
+async function getSite(){
+  if(SITE)return SITE;
+  const u=new URL(CONFIG.siteUrl);
+  SITE=(await g('/sites/'+u.hostname+':'+u.pathname+'?$select=id')).id;return SITE;
+}
+async function findLists(){
+  await getSite();
+  const j=await g('/sites/'+SITE+'/lists?$select=id,displayName&$top=999');
+  for(const [k,n] of Object.entries(LISTS)){const l=(j.value||[]).find(x=>norm(x.displayName)===norm(n));if(l)LID[k]=l.id;else delete LID[k];}
+}
+async function loadCols(k){
+  const j=await g('/sites/'+SITE+'/lists/'+LID[k]+'/columns?$top=200');
+  const m={};
+  (j.value||[]).forEach(c=>{
+    const t=c.number?'number':c.dateTime?'date':c.boolean?'bool':'text';
+    m[c.name]={name:c.name,t};
+    if(c.displayName&&!m[c.displayName])m[c.displayName]={name:c.name,t};
+  });
+  COLS[k]=m;
+}
+const col=(k,key)=>(COLS[k]&&(COLS[k][key]||COLS[k][key.replace(/([a-z])([A-Z])/g,'$1 $2')]))||null;
+function rd(k,f,key){const c=col(k,key);return c?f[c.name]:undefined;}
+function toFields(k,o){
+  const out={};
+  for(const [key,v] of Object.entries(o)){
+    const c=key==='Title'?{name:'Title',t:'text'}:col(k,key);
+    if(!c)continue;
+    if(c.t==='number')out[c.name]=(v===''||v==null||isNaN(Number(v)))?null:Number(v);
+    else if(c.t==='date')out[c.name]=v?new Date(v).toISOString():null;
+    else if(c.t==='bool')out[c.name]=!!v;
+    else out[c.name]=v==null?'':String(v);
+  }
+  return out;
+}
+async function allItems(k,filter){
+  let url='/sites/'+SITE+'/lists/'+LID[k]+'/items?$expand=fields&$top=999'+(filter?'&$filter='+encodeURIComponent(filter):'');
+  const out=[];
+  while(url){const j=await g(url,{headers:filter?{Prefer:'HonorNonIndexedQueriesWarningMayFailRandomly'}:{}});out.push(...(j.value||[]));url=j['@odata.nextLink']||null;}
+  return out;
+}
+const addItem=(k,o)=>g('/sites/'+SITE+'/lists/'+LID[k]+'/items',{method:'POST',body:{fields:toFields(k,o)}});
+const updItem=(k,id,o)=>g('/sites/'+SITE+'/lists/'+LID[k]+'/items/'+id+'/fields',{method:'PATCH',body:toFields(k,o)});
+async function batch(reqs,onProg){
+  for(let i=0;i<reqs.length;i+=20){
+    const part=reqs.slice(i,i+20).map((r,n)=>Object.assign({id:String(n+1),headers:{'Content-Type':'application/json'}},r));
+    let todo=part;
+    for(let tries=0;todo.length&&tries<5;tries++){
+      const j=await g('/$batch',{method:'POST',body:{requests:todo}});
+      const failed=(j.responses||[]).filter(x=>x.status===429||x.status>=500).map(x=>x.id);
+      const hard=(j.responses||[]).filter(x=>x.status>=400&&x.status!==429&&x.status<500);
+      if(hard.length)console.warn('batch errors',hard);
+      todo=todo.filter(r=>failed.includes(r.id));
+      if(todo.length)await sleep(2000*(tries+1));
+    }
+    onProg&&onProg(Math.min(i+20,reqs.length),reqs.length);
+  }
+}
+
+/* ---------- load data ---------- */
+function frameFrom(it){const f=it.fields;return{iid:it.id,id:f.Title||'',type:rd('frames',f,'FrameType')||typeOf(f.Title),status:rd('frames',f,'Status')||'In Yard',customer:rd('frames',f,'Customer')||'',
+  dateOut:rd('frames',f,'DateOut')||null,lastScan:rd('frames',f,'LastScan')||null,lastAction:rd('frames',f,'LastAction')||'',location:rd('frames',f,'Location')||'',
+  lat:rd('frames',f,'Latitude'),lng:rd('frames',f,'Longitude'),invoiced:rd('frames',f,'InvoicedDate')||null,credit:!!rd('frames',f,'CreditDue'),notes:rd('frames',f,'Notes')||''};}
+async function loadCore(){
+  await findLists();
+  const missing=Object.keys(LISTS).filter(k=>!LID[k]);
+  if(missing.length){const e=new Error('missing-lists');e.missing=missing;throw e;}
+  await Promise.all(Object.keys(LISTS).map(loadCols));
+  const [st,ty,dr,cu]=await Promise.all([allItems('settings'),allItems('types'),allItems('drivers'),allItems('customers')]);
+  D.settings={};st.forEach(it=>{D.settings[it.fields.Title]=rd('settings',it.fields,'Value')??'';});
+  D.types={};ty.forEach(it=>{D.types[it.fields.Title]=Number(rd('types',it.fields,'Price'))||0;});
+  D.drivers=dr.map(it=>it.fields.Title).filter(Boolean).sort((a,b)=>a.localeCompare(b));
+  D.customers=cu.map(it=>({iid:it.id,name:it.fields.Title||'',email:rd('customers',it.fields,'Email')||'',phone:rd('customers',it.fields,'Phone')||''})).filter(c=>c.name).sort((a,b)=>a.name.localeCompare(b.name));
+}
+async function loadFrames(){D.frames=(await allItems('frames')).map(frameFrom).filter(f=>f.id);D.loaded=true;}
+async function refresh(){busy('Refreshing…');try{await loadCore();await loadFrames();render();}catch(e){toast(e.message,6000);}finally{busy();}}
+
+/* ---------- start ---------- */
+async function start(){
+  const params=new URLSearchParams(location.search);
+  let fid=(params.get('id')||params.get('frame')||sessionStorage.getItem('sgp-frame')||'').trim();
+  if(location.hash==='#setup')sessionStorage.setItem('sgp-setup','1');
+  if(!account){
+    if(fid)sessionStorage.setItem('sgp-frame',fid);
+    $('signin-frame').classList.toggle('hidden',!fid);
+    if(fid)$('signin-frame').innerHTML='Frame <b>'+esc(fid)+'</b> &middot; sign in and the form will open.';
+    show('v-signin');return;
+  }
+  sessionStorage.removeItem('sgp-frame');
+  $('who').textContent='Signed in as '+(account.username||account.name);
+  if(sessionStorage.getItem('sgp-setup')){sessionStorage.removeItem('sgp-setup');return showSetup();}
+  busy('Loading…');
+  try{await loadCore();}
+  catch(e){busy();if(e.message==='missing-lists')return showSetup(e.missing);toast('Could not load: '+e.message,8000);return;}
+  const drivers=String(setting('DriverAccounts')).split(/[,;\s]+/).map(norm).filter(Boolean);
+  ROLE=drivers.includes(norm(account.username))?'driver':'office';
+  document.querySelectorAll('.office-only').forEach(x=>x.classList.toggle('hidden',ROLE!=='office'));
+  if(fid){busy();return openScan(fid);}
+  if(ROLE==='driver'){busy();return openScan('');}
+  try{await loadFrames();}catch(e){toast(e.message,6000);}
+  busy();go('home');
+}
+window.addEventListener('load',async()=>{
+  try{await initAuth();}catch(e){console.error(e);toast('Sign-in could not start: '+e.message,8000);}
+  start();
+});
+
+/* ---------- navigation ---------- */
+function go(v){
+  if(ROLE==='driver'&&v!=='scan'){return openScan('');}
+  VIEW=v;
+  if(v==='home'){renderHome();show('v-home');history.replaceState(null,'',location.pathname);return;}
+  if(v==='settings'){renderSettings();return;}
+  show('v-office');
+  document.querySelectorAll('#tabs .tab').forEach(t=>t.classList.toggle('on',t.dataset.v===v));
+  const titles={out:'Frames out',map:'Map',invoice:'Invoicing',frames:'All frames',customers:'Customers'};
+  $('office-title').textContent=titles[v]||'';
+  if(!D.loaded){busy('Loading frames…');loadFrames().then(()=>{busy();render();}).catch(e=>{busy();toast(e.message,6000);});return;}
+  render();
+}
+function render(){
+  if(VIEW==='home')return renderHome();
+  ({out:renderOut,map:renderMap,invoice:renderInvoice,frames:renderFrames,customers:renderCustomers}[VIEW]||(()=>{}))();
+}
+function counts(){
+  const out=D.frames.filter(f=>f.status==='Out');
+  return{out:out.length,overdue:out.filter(f=>!f.invoiced&&daysSince(f.dateOut)>=overdueDays()).length,yard:D.frames.filter(f=>f.status==='In Yard'||f.status==='Returned').length,credit:D.frames.filter(f=>f.credit).length};
+}
+function renderHome(){
+  const c=counts();
+  $('home-stats').innerHTML=
+    '<div class="stat" onclick="go(\'out\')"><b>'+c.out+'</b><span>Frames out</span></div>'+
+    '<div class="stat '+(c.overdue?'warn':'')+'" onclick="go(\'invoice\')"><b>'+c.overdue+'</b><span>Due for invoicing</span></div>'+
+    '<div class="stat" onclick="go(\'frames\')"><b>'+c.yard+'</b><span>At SGP</span></div>'+
+    (c.credit?'<div class="stat warn" onclick="go(\'invoice\')"><b>'+c.credit+'</b><span>Credits to check</span></div>':'');
+}
+
+/* ================= FRAMES OUT ================= */
+let outQ='';
+function outGroups(){
+  const groups={};
+  D.frames.filter(f=>f.status==='Out').forEach(f=>{(groups[f.customer||'Unknown']=groups[f.customer||'Unknown']||[]).push(f);});
+  return Object.entries(groups).map(([n,fs])=>({n,fs:fs.sort((a,b)=>daysSince(b.dateOut)-daysSince(a.dateOut)),over:fs.filter(f=>!f.invoiced&&daysSince(f.dateOut)>=overdueDays()).length}))
+    .sort((a,b)=>(b.over>0)-(a.over>0)||b.fs.length-a.fs.length||a.n.localeCompare(b.n));
+}
+function renderOut(){
+  const out=D.frames.filter(f=>f.status==='Out');
+  const notInv=out.filter(f=>!f.invoiced).length;
+  $('office-body').innerHTML=
+    '<div class="row" style="margin-bottom:12px"><input class="in" id="outq" placeholder="Search customer or frame ID" value="'+esc(outQ)+'" oninput="outQ=this.value;renderOutList()"><button class="btn" style="flex:none" onclick="statementAll()">Email all statements</button></div>'+
+    '<p class="muted" style="margin-bottom:10px">'+out.length+' frames out with '+outGroups().length+' customers &middot; '+notInv+' not yet invoiced. Amber = '+warnDays()+'+ days, red = '+overdueDays()+'+ days.</p>'+
+    '<div id="outlist"></div>';
+  renderOutList();
+}
+function renderOutList(){
+  let list=outGroups();
+  if(outQ)list=list.filter(x=>norm(x.n).includes(norm(outQ))||x.fs.some(f=>norm(f.id).includes(norm(outQ))));
+  $('outlist').innerHTML=list.length?list.map((x,i)=>
+    '<div class="cust '+(x.over?'over':'')+'"><div class="cust-h" onclick="this.nextElementSibling.classList.toggle(\'hidden\')"><span class="nm">'+esc(x.n)+'</span>'+
+    (x.over?'<span class="badge over">'+x.over+' overdue</span>':'')+'<span class="badge">'+x.fs.length+' frame'+(x.fs.length>1?'s':'')+'</span><span class="muted">&#9662;</span></div>'+
+    '<div class="cust-b hidden">'+x.fs.map(f=>'<div class="fr"><span class="id">'+esc(f.id)+'</span>'+ageBadge(daysSince(f.dateOut))+(f.invoiced?'<span class="badge inv">Invoiced '+fmtD(f.invoiced)+'</span>':'')+
+      '<span class="meta">Out '+fmtD(f.dateOut)+(f.location?' &middot; '+esc(f.location):'')+'</span><button class="btn sm" onclick="frameDetail(\''+esc(f.id)+'\')">History</button></div>').join('')+
+    '<div style="margin-top:10px"><button class="btn sm" onclick="statementOne(\''+encodeURIComponent(x.n)+'\')">Email statement to customer</button></div></div></div>').join('')
+    :'<div class="note ok">No frames out right now.</div>';
+}
+
+/* ================= MAP ================= */
+let mapFilter='all',mapCust='';
+function renderMap(){
+  const custs=[...new Set(D.frames.filter(f=>f.status==='Out').map(f=>f.customer).filter(Boolean))].sort();
+  $('office-body').innerHTML=
+    '<div class="chips">'+[['all','All out'],['notinv','Not invoiced'],['over','Overdue'],['inv','Invoiced']].map(([k,t])=>'<button class="chip '+(mapFilter===k?'on':'')+'" onclick="mapFilter=\''+k+'\';drawPins();document.querySelectorAll(\'.chips .chip\').forEach(c=>c.classList.toggle(\'on\',c===this))">'+t+'</button>').join('')+'</div>'+
+    '<div class="row" style="margin-bottom:10px"><select class="in" onchange="mapCust=this.value;drawPins()"><option value="">All customers</option>'+custs.map(c=>'<option '+(c===mapCust?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'+
+    '<input class="in" id="mappc" placeholder="Postcode or town, e.g. CF11" onkeydown="if(event.key===\'Enter\')mapSearch()"><button class="btn" style="flex:none" onclick="mapSearch()">Find</button></div>'+
+    '<div id="map"></div><p class="muted" style="margin-top:8px"><span style="color:var(--cobalt)">&#9679;</span> out &nbsp; <span style="color:#C99A00">&#9679;</span> '+warnDays()+'+ days &nbsp; <span style="color:var(--red)">&#9679;</span> '+overdueDays()+'+ days &nbsp; <span style="color:#8896A8">&#9679;</span> invoiced</p>';
+  if(map){map.remove();map=null;}
+  map=L.map('map').setView([53.64,-1.78],6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap'}).addTo(map);
+  drawPins(true);
+}
+function drawPins(fit){
+  if(!map)return;
+  if(mapLayer)map.removeLayer(mapLayer);
+  mapLayer=L.markerClusterGroup({maxClusterRadius:40});
+  const fs=D.frames.filter(f=>f.status==='Out'&&f.lat!=null&&f.lng!=null&&f.lat!==''&&(!mapCust||f.customer===mapCust)).filter(f=>{
+    const d=daysSince(f.dateOut);
+    return mapFilter==='all'||(mapFilter==='notinv'&&!f.invoiced)||(mapFilter==='inv'&&f.invoiced)||(mapFilter==='over'&&!f.invoiced&&d>=overdueDays());});
+  fs.forEach(f=>{
+    const d=daysSince(f.dateOut);
+    const c=f.invoiced?'#8896A8':d>=overdueDays()?'#C62828':d>=warnDays()?'#E2BB17':'#041CFF';
+    L.marker([Number(f.lat),Number(f.lng)],{icon:L.divIcon({className:'',html:'<div class="pin" style="background:'+c+'"></div>',iconSize:[16,16]})})
+      .bindPopup('<b>'+esc(f.id)+'</b><br>'+esc(f.customer)+'<br>Out '+fmtD(f.dateOut)+' ('+d+' days)'+(f.invoiced?'<br>Invoiced '+fmtD(f.invoiced):'')+'<br><span style="color:#5A6678">'+esc(f.location)+'</span>')
+      .addTo(mapLayer);
+  });
+  map.addLayer(mapLayer);
+  if(fs.length&&(fit||mapCust)){try{map.fitBounds(mapLayer.getBounds(),{padding:[30,30],maxZoom:12});}catch(e){}}
+  setTimeout(()=>map&&map.invalidateSize(),50);
+}
+async function mapSearch(){
+  const q=$('mappc').value.trim();if(!q)return;
+  const r=await geoSearch(q);
+  if(!r)return toast('Couldn\'t find "'+q+'"');
+  map.setView([r.lat,r.lng],11);
+}
+
+/* ================= INVOICING ================= */
+let invSel=new Set(),invFilter='due';
+function renderInvoice(){
+  const out=D.frames.filter(f=>f.status==='Out'&&!f.invoiced);
+  const rows=out.filter(f=>invFilter==='all'||daysSince(f.dateOut)>=overdueDays()).sort((a,b)=>a.customer.localeCompare(b.customer)||daysSince(b.dateOut)-daysSince(a.dateOut));
+  invSel=new Set([...invSel].filter(id=>rows.some(f=>f.id===id)));
+  const credits=D.frames.filter(f=>f.credit);
+  const today=new Date().toISOString().slice(0,10);
+  $('office-body').innerHTML=
+    (credits.length?'<div class="gh gold">Credits to check</div><div class="panel"><p class="muted" style="margin-bottom:8px">These frames came back after they were invoiced. Inspect them, raise a credit if they pass, then tick them off.</p>'+
+      '<table class="t"><tr><th>Frame</th><th>Customer invoiced</th><th>Invoiced</th><th class="num">Value</th><th></th></tr>'+
+      credits.map(f=>'<tr><td><b>'+esc(f.id)+'</b></td><td>'+esc(f.notes||'')+'</td><td>'+fmtD(f.invoiced)+'</td><td class="num">'+money(priceOf(f.id,f.type))+'</td><td class="num"><button class="btn sm" onclick="creditDone(\''+esc(f.id)+'\')">Credit sorted</button></td></tr>').join('')+'</table></div>':'')+
+    '<div class="gh">Mark as invoiced</div>'+
+    '<div class="chips"><button class="chip '+(invFilter==='due'?'on':'')+'" onclick="invFilter=\'due\';renderInvoice()">Out '+overdueDays()+'+ days</button><button class="chip '+(invFilter==='all'?'on':'')+'" onclick="invFilter=\'all\';renderInvoice()">All not invoiced</button></div>'+
+    (rows.length?'<div class="tscroll"><table class="t"><thead><tr><th><input type="checkbox" onchange="invAll(this.checked)"></th><th>Customer</th><th>Frame</th><th>Out</th><th>Days</th><th class="num">Value</th></tr></thead><tbody>'+
+      rows.map(f=>'<tr class="click" onclick="invTog(\''+esc(f.id)+'\',event)"><td><input type="checkbox" data-id="'+esc(f.id)+'" '+(invSel.has(f.id)?'checked':'')+'></td><td>'+esc(f.customer)+'</td><td><b>'+esc(f.id)+'</b></td><td>'+fmtD(f.dateOut)+'</td><td>'+ageBadge(daysSince(f.dateOut))+'</td><td class="num">'+money(priceOf(f.id,f.type))+'</td></tr>').join('')+
+      '</tbody></table></div>':'<div class="note ok">Nothing waiting to be invoiced.</div>')+
+    '<div class="gh" style="margin-top:26px">Totals</div>'+totalsTable()+
+    '<div class="sticky-foot noprint '+(rows.length?'':'hidden')+'" id="invfoot"><div class="inner"><span id="invcount" class="muted" style="flex:1"></span><input type="date" class="in" id="invdate" value="'+today+'" style="flex:none;width:auto"><button class="btn pri" style="flex:none" onclick="markInvoiced()">Mark as invoiced</button></div></div>';
+  invCount();
+}
+function invTog(id,ev){if(ev.target.tagName!=='INPUT'){const cb=document.querySelector('input[data-id="'+CSS.escape(id)+'"]');cb.checked=!cb.checked;}
+  const cb=document.querySelector('input[data-id="'+CSS.escape(id)+'"]');cb.checked?invSel.add(id):invSel.delete(id);invCount();}
+function invAll(on){document.querySelectorAll('input[data-id]').forEach(cb=>{cb.checked=on;on?invSel.add(cb.dataset.id):invSel.delete(cb.dataset.id);});invCount();}
+function invCount(){const el=$('invcount');if(!el)return;const fs=D.frames.filter(f=>invSel.has(f.id));el.textContent=fs.length?fs.length+' selected · '+money(fs.reduce((s,f)=>s+priceOf(f.id,f.type),0)):'Tick the frames you\'re invoicing';}
+async function markInvoiced(){
+  const fs=D.frames.filter(f=>invSel.has(f.id));
+  if(!fs.length)return toast('Tick at least one frame first');
+  const date=$('invdate').value||new Date().toISOString().slice(0,10);
+  const total=fs.reduce((s,f)=>s+priceOf(f.id,f.type),0);
+  const notify=setting('InvoiceNotify')||account.username;
+  if(!confirm('Mark '+fs.length+' frame(s) as invoiced on '+fmtD(date)+'?\nTotal '+money(total)+'\n\nA summary goes to '+notify+'.'))return;
+  busy('Marking as invoiced…');
+  try{
+    await batch(fs.map(f=>({method:'PATCH',url:'/sites/'+SITE+'/lists/'+LID.frames+'/items/'+f.iid+'/fields',body:toFields('frames',{InvoicedDate:date+'T12:00:00'})})));
+    fs.forEach(f=>f.invoiced=date+'T12:00:00Z');
+    try{await sendMail({to:notify,subject:fs.length+' frame'+(fs.length>1?'s':'')+' marked for invoicing — '+money(total),html:mailInvoiceSummary(fs,date,total),fromShared:false});}
+    catch(e){toast('Saved, but the summary email failed: '+e.message,7000);}
+    invSel.clear();busy();toast(fs.length+' frame(s) marked as invoiced');renderInvoice();
+  }catch(e){busy();toast('Something went wrong: '+e.message,8000);await refresh();}
+}
+async function creditDone(id){
+  const f=D.frames.find(x=>x.id===id);if(!f)return;
+  if(!confirm('Tick off the credit for '+id+'?'))return;
+  busy('Saving…');try{await updItem('frames',f.iid,{CreditDue:false,InvoicedDate:null,Notes:''});f.credit=false;f.invoiced=null;f.notes='';busy();renderInvoice();}catch(e){busy();toast(e.message,6000);}
+}
+function totalsTable(){
+  const types=[...new Set([...Object.keys(D.types),...D.frames.map(f=>f.type)])].filter(Boolean);
+  const z=()=>({q:0,v:0});const T={},sum={inv:z(),out:z(),yard:z()};
+  types.forEach(t=>T[t]={inv:z(),out:z(),yard:z()});
+  D.frames.forEach(f=>{const t=T[f.type];if(!t)return;const p=priceOf(f.id,f.type);
+    const k=f.status==='Out'?(f.invoiced?'inv':'out'):(f.status==='In Yard'||f.status==='Returned')?'yard':null;
+    if(k){t[k].q++;t[k].v+=p;sum[k].q++;sum[k].v+=p;}});
+  const cell=o=>'<td class="num">'+o.q+'</td><td class="num">'+money(o.v)+'</td>';
+  return '<div class="tscroll"><table class="t"><thead><tr><th>Type</th><th class="num">Price</th><th class="num">Invoiced</th><th class="num">£</th><th class="num">Out, not invoiced</th><th class="num">£</th><th class="num">At SGP</th><th class="num">£</th></tr></thead><tbody>'+
+    types.filter(t=>T[t].inv.q+T[t].out.q+T[t].yard.q||D.types[t]!==undefined).map(t=>'<tr><td><b>'+esc(t)+'</b></td><td class="num">'+money(priceOf('',t))+'</td>'+cell(T[t].inv)+cell(T[t].out)+cell(T[t].yard)+'</tr>').join('')+
+    '</tbody><tfoot><tr><td>Total</td><td></td>'+cell(sum.inv)+cell(sum.out)+cell(sum.yard)+'</tr></tfoot></table></div>'+
+    '<p class="muted" style="margin-top:6px">"Invoiced" counts frames still out with the customer that have been invoiced. Prices come from the Frame Types list.</p>';
+}
+
+/* ================= ALL FRAMES ================= */
+let frQ='',frSt='all';
+function renderFrames(){
+  $('office-body').innerHTML=
+    '<div class="row" style="margin-bottom:10px"><input class="in" placeholder="Search frame ID or customer" value="'+esc(frQ)+'" oninput="frQ=this.value;renderFrameRows()">'+
+    '<button class="btn" style="flex:none" onclick="qrDialog()">QR codes</button></div>'+
+    '<div class="chips">'+['all','Out','In Yard','Returned','Scrap'].map(s=>'<button class="chip '+(frSt===s?'on':'')+'" onclick="frSt=\''+s+'\';renderFrames()">'+(s==='all'?'All':s)+'</button>').join('')+'</div>'+
+    '<div id="frrows"></div><p class="muted" style="margin-top:10px">New frames: add a row to the Frames list in SharePoint (Frame ID like 1200-S-061, Status "In Yard"), then print its QR code from here.</p>';
+  renderFrameRows();
+}
+function frameSort(a,b){const ta=typeOf(a.id),tb=typeOf(b.id);return ta.localeCompare(tb,undefined,{numeric:true})||a.id.localeCompare(b.id,undefined,{numeric:true});}
+function renderFrameRows(){
+  const rows=D.frames.filter(f=>(frSt==='all'||f.status===frSt)&&(!frQ||norm(f.id).includes(norm(frQ))||norm(f.customer).includes(norm(frQ)))).sort(frameSort);
+  $('frrows').innerHTML='<p class="muted" style="margin-bottom:6px">'+rows.length+' frames</p><div class="tscroll"><table class="t"><thead><tr><th>Frame</th><th>Status</th><th>Customer</th><th>Last scan</th><th>Location</th></tr></thead><tbody>'+
+    rows.map(f=>'<tr class="click" onclick="frameDetail(\''+esc(f.id)+'\')"><td><b>'+esc(f.id)+'</b></td><td>'+statusBadge(f.status)+(f.invoiced?' <span class="badge inv">Inv</span>':'')+(f.credit?' <span class="badge credit">Credit</span>':'')+'</td><td>'+esc(f.customer)+'</td><td>'+fmtD(f.lastScan)+'</td><td class="muted">'+esc(f.location)+'</td></tr>').join('')+
+    '</tbody></table></div>';
+}
+async function frameDetail(id){
+  const f=D.frames.find(x=>x.id===id);if(!f)return;
+  modal('<h3>'+esc(id)+'</h3><p class="muted">Loading history…</p>');
+  let scans=[];
+  try{scans=(await allItems('scans',"fields/Title eq '"+id.replace(/'/g,"''")+"'")).map(it=>it.fields);}catch(e){console.warn(e);}
+  scans.sort((a,b)=>new Date(rd('scans',b,'ScannedAt')||b.Created)-new Date(rd('scans',a,'ScannedAt')||a.Created));
+  modal('<h3>'+esc(id)+' '+statusBadge(f.status)+'</h3>'+
+    '<p style="margin-bottom:10px">'+esc(f.type)+' &middot; '+money(priceOf(f.id,f.type))+(f.customer?' &middot; with <b>'+esc(f.customer)+'</b> since '+fmtD(f.dateOut)+' ('+daysSince(f.dateOut)+' days)':'')+(f.invoiced?'<br>Invoiced '+fmtD(f.invoiced):'')+'</p>'+
+    (f.location?'<p class="muted" style="margin-bottom:10px">Last seen: '+esc(f.location)+'</p>':'')+
+    (scans.length?'<div class="tscroll" style="max-height:340px"><table class="t"><thead><tr><th>When</th><th>Action</th><th>Customer</th><th>Driver</th><th>Email</th></tr></thead><tbody>'+
+      scans.map(s=>'<tr><td>'+fmtDT(rd('scans',s,'ScannedAt'))+'</td><td>'+esc(rd('scans',s,'Action'))+'</td><td>'+esc(rd('scans',s,'Customer'))+(rd('scans',s,'JobNumber')?'<br><span class="muted">Job '+esc(rd('scans',s,'JobNumber'))+'</span>':'')+(rd('scans',s,'Notes')?'<br><span class="muted">'+esc(rd('scans',s,'Notes'))+'</span>':'')+'</td><td>'+esc(rd('scans',s,'Driver'))+'</td><td class="muted">'+esc(rd('scans',s,'EmailSent'))+'</td></tr>').join('')+'</tbody></table></div>'
+      :'<p class="muted">No scans logged for this frame yet.</p>')+
+    '<div class="row" style="margin-top:14px"><button class="btn" onclick="modal();openScan(\''+esc(id)+'\')">Log a scan for this frame</button><button class="btn" onclick="qrPrint([\''+esc(id)+'\'])">Print QR code</button><button class="btn" onclick="modal()">Close</button></div>');
+}
+
+/* ---- QR codes ---- */
+const qrUrl=id=>CONFIG.appUrl+'?id='+encodeURIComponent(id);
+function qrSvg(text){const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true});}
+function qrDialog(){
+  modal('<h3>QR codes</h3><p class="muted" style="margin-bottom:10px">Each code opens <b>'+esc(CONFIG.appUrl)+'?id=FRAME-ID</b>. Test one printed at the real size on a couple of phones before ordering the steel ones.</p>'+
+    '<div class="fld"><span class="lbl">Which frames</span><select class="in" id="qrwhich"><option value="shown">The frames in the list I\'m looking at</option><option value="all">All frames</option><option value="one">Just one (test print)</option></select></div>'+
+    '<div class="row"><button class="btn pri" onclick="qrGo(\'print\')">Print labels</button><button class="btn" onclick="qrGo(\'csv\')">Download list for the printer (CSV)</button><button class="btn" onclick="modal()">Close</button></div>');
+}
+function qrIds(){
+  const w=$('qrwhich').value;
+  const shown=D.frames.filter(f=>(frSt==='all'||f.status===frSt)&&(!frQ||norm(f.id).includes(norm(frQ))||norm(f.customer).includes(norm(frQ)))).sort(frameSort).map(f=>f.id);
+  return w==='all'?D.frames.slice().sort(frameSort).map(f=>f.id):w==='one'?shown.slice(0,1):shown;
+}
+function qrGo(how){
+  const ids=qrIds();if(!ids.length)return toast('No frames selected');
+  if(how==='csv'){
+    const csv='Frame ID,Frame type,QR link\r\n'+ids.map(id=>[id,typeOf(id),qrUrl(id)].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='SGP frame QR codes.csv';a.click();return;
+  }
+  qrPrint(ids);
+}
+function qrPrint(ids){
+  const w=window.open('','_blank');
+  w.document.write('<!DOCTYPE html><html><head><title>SGP frame QR codes</title><style>'+$('app-css').textContent.match(/\.qrsheet[\s\S]*?\.qrl span\{[^}]*\}/)[0]+'body{margin:0;font-family:Segoe UI,Arial,sans-serif}@page{size:A4;margin:8mm}</style></head><body><div class="qrsheet">'+
+    ids.map(id=>'<div class="qrl">'+qrSvg(qrUrl(id))+'<b>'+esc(id)+'</b><span>Specialist Glass Products &middot; '+esc(setting('OfficePhone'))+'</span></div>').join('')+'</div><script>setTimeout(()=>print(),300)<\/script></body></html>');
+  w.document.close();
+}
+
+/* ================= CUSTOMERS ================= */
+let cuQ='';
+function renderCustomers(){
+  $('office-body').innerHTML=
+    '<div class="note warn">Delivery, collection and statement emails go to the address here. Any customer still showing an SGP address will email the office instead of the customer.</div>'+
+    '<div class="row" style="margin-bottom:10px"><input class="in" placeholder="Search customers" value="'+esc(cuQ)+'" oninput="cuQ=this.value;renderCustRows()"><button class="btn" style="flex:none" onclick="custEdit()">Add customer</button></div><div id="curows"></div>';
+  renderCustRows();
+}
+function renderCustRows(){
+  const outBy={};D.frames.filter(f=>f.status==='Out').forEach(f=>outBy[norm(f.customer)]=(outBy[norm(f.customer)]||0)+1);
+  const rows=D.customers.filter(c=>!cuQ||norm(c.name).includes(norm(cuQ))||norm(c.email).includes(norm(cuQ)));
+  const shown=rows.slice(0,200);
+  $('curows').innerHTML='<p class="muted" style="margin-bottom:6px">'+rows.length+' customers'+(rows.length>200?' (showing the first 200, search to narrow down)':'')+'</p><div class="tscroll"><table class="t"><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th class="num">Frames out</th></tr></thead><tbody>'+
+    shown.map(c=>'<tr class="click" onclick="custEdit(\''+c.iid+'\')"><td><b>'+esc(c.name)+'</b></td><td>'+(c.email?esc(c.email):'<span class="badge over">No email</span>')+(/specialistglass\.co\.uk$/i.test(c.email)?' <span class="badge warn">SGP address</span>':'')+'</td><td class="muted">'+esc(c.phone)+'</td><td class="num">'+(outBy[norm(c.name)]||'')+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function custEdit(iid){
+  const c=D.customers.find(x=>x.iid===iid)||{name:'',email:'',phone:''};
+  modal('<h3>'+(iid?'Edit customer':'Add customer')+'</h3>'+
+    '<div class="fld"><span class="lbl">Customer name</span><input class="in" id="ce-n" value="'+esc(c.name)+'" '+(iid?'disabled':'')+'></div>'+
+    '<div class="fld"><span class="lbl">Email (for delivery and statement emails)</span><input class="in" id="ce-e" type="email" value="'+esc(c.email)+'"></div>'+
+    '<div class="fld"><span class="lbl">Phone</span><input class="in" id="ce-p" value="'+esc(c.phone)+'"></div>'+
+    '<div class="row"><button class="btn pri" onclick="custSave(\''+(iid||'')+'\')">Save</button><button class="btn" onclick="modal()">Cancel</button></div>');
+}
+async function custSave(iid){
+  const n=$('ce-n').value.trim(),e=$('ce-e').value.trim(),p=$('ce-p').value.trim();
+  if(!n)return toast('Enter a customer name');
+  if(e&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return toast('That email doesn\'t look right');
+  busy('Saving…');
+  try{
+    if(iid){await updItem('customers',iid,{Email:e,Phone:p});const c=D.customers.find(x=>x.iid===iid);c.email=e;c.phone=p;}
+    else{if(D.customers.some(x=>norm(x.name)===norm(n))){busy();return toast('That customer is already on the list');}
+      const r=await addItem('customers',{Title:n,Email:e,Phone:p});D.customers.push({iid:r.id,name:n,email:e,phone:p});D.customers.sort((a,b)=>a.name.localeCompare(b.name));}
+    busy();modal();renderCustRows();toast('Saved');
+  }catch(err){busy();toast(err.message,6000);}
+}
+
+/* ================= SETTINGS ================= */
+function renderSettings(){
+  const base=CONFIG.siteUrl+'/Lists/';
+  show('v-office');document.querySelectorAll('#tabs .tab').forEach(t=>t.classList.remove('on'));$('office-title').textContent='Prices, drivers & settings';
+  $('office-body').innerHTML='<div class="note">These are kept in SharePoint lists so they can be changed without touching the app. Open a list, edit it like a spreadsheet, then tap Refresh here.</div>'+
+    '<div class="panel"><b>Prices</b> &middot; Frame Types list<br>'+Object.entries(D.types).map(([t,p])=>esc(t)+' '+money(p)).join(' &middot; ')+'</div>'+
+    '<div class="panel"><b>Drivers</b> &middot; Frame Drivers list (the names drivers pick from)<br>'+(D.drivers.map(esc).join(', ')||'<span class="muted">None yet</span>')+'</div>'+
+    '<div class="panel"><b>Settings</b> &middot; Frame Settings list<table class="t" style="margin-top:8px">'+Object.keys(DEFAULT_SETTINGS).map(k=>'<tr><td><b>'+k+'</b><br><span class="muted">'+esc(DEFAULT_SETTINGS[k][1])+'</span></td><td>'+esc(setting(k)||'—')+'</td></tr>').join('')+'</table></div>'+
+    '<p class="muted">Open the lists from the SGP Production site in SharePoint (Site contents), or add them as tabs in the Teams channel. The list names are: '+Object.values(LISTS).join(', ')+'.</p>';
+}
+
+/* ================= SCAN ================= */
+let SC=null; // current scan state
+function manualScan(){openScan('');}
+function openScan(fid){
+  show('v-scan');
+  if(!fid){
+    $('scan-body').innerHTML='<div class="note">Scan the QR code on the frame with your phone camera. If the tag is damaged, type the frame ID instead.</div>'+
+      '<div class="fld"><span class="lbl">Frame ID</span><input class="in" id="mfid" placeholder="e.g. 1200-S-003" autocapitalize="characters" onkeydown="if(event.key===\'Enter\')openScan(this.value.trim().toUpperCase())"></div>'+
+      '<button class="btn pri big" onclick="openScan($(\'mfid\').value.trim().toUpperCase())">Open frame</button>'+
+      (ROLE==='driver'?'<p class="muted" style="margin-top:20px;text-align:center">Signed in as '+esc(account.username)+'</p>':'');
+    return;
+  }
+  history.replaceState(null,'','?id='+encodeURIComponent(fid));
+  scanLoad(fid);
+}
+async function scanLoad(fid){
+  $('scan-body').innerHTML='<p class="muted">Loading '+esc(fid)+'…</p>';
+  let item=null;
+  try{
+    const its=await allItems('frames',"fields/Title eq '"+fid.replace(/'/g,"''")+"'");
+    item=its[0]||null;
+    if(!item){const any=(await allItems('frames')).find(it=>norm(it.fields.Title)===norm(fid));item=any||null;}
+  }catch(e){$('scan-body').innerHTML='<div class="note bad">Couldn\'t load the frame: '+esc(e.message)+'</div><button class="btn big" onclick="scanLoad(\''+esc(fid)+'\')">Try again</button>';return;}
+  if(!item){
+    $('scan-body').innerHTML='<div class="scan-id"><div class="k">Frame ID</div><div class="v">'+esc(fid)+'</div></div><div class="note bad"><b>This frame isn\'t on the system.</b><br>Check the tag, or ring the office on '+esc(setting('OfficePhone'))+'.</div>'+
+      (ROLE==='office'?'<button class="btn big" onclick="addFrame(\''+esc(fid)+'\')">Add '+esc(fid)+' as a new frame</button>':'')+
+      '<button class="btn big" style="margin-top:10px" onclick="openScan(\'\')">Type a different frame ID</button>';
+    return;
+  }
+  const fr=frameFrom(item);
+  const last=loadLast();
+  const draft=loadDraft(fr.id);
+  SC={frame:fr,action:draft?.action||'',lat:'',lng:'',addr:'',manual:false};
+  const custs=D.customers.map(c=>'<option value="'+esc(c.name)+'">').join('');
+  const drvSaved=localStorage.getItem('sgp-driver')||'';
+  $('scan-body').innerHTML=
+    (draft?'<div class="note warn">You were signed back in. Check the details and tap Submit.</div>':'')+
+    '<div class="scan-id"><div class="k">Frame ID</div><div class="v">'+esc(fr.id)+'</div>'+
+      '<div class="muted" style="margin-top:6px">'+esc(fr.type)+' &middot; currently '+statusBadge(fr.status)+(fr.status==='Out'&&fr.customer?' with <b>'+esc(fr.customer)+'</b> since '+fmtD(fr.dateOut):'')+'</div></div>'+
+    '<span class="lbl">What\'s happening?</span><div class="acts">'+ACTIONS.map(a=>'<div class="act" data-a="'+a.k+'" onclick="pickAction(\''+a.k+'\')">'+a.i+'<b>'+a.t+'</b><span>'+a.d+'</span></div>').join('')+'</div>'+
+    '<div class="fld" id="custwrap"><span class="lbl">Customer <span id="custreq" style="color:var(--red)"></span></span><input class="in" id="sc-cust" list="custlist" placeholder="Start typing the customer name" autocomplete="off" value="'+esc(draft?.customer??(fr.status==='Out'?fr.customer:(last.customer||'')))+'"><datalist id="custlist">'+custs+'</datalist></div>'+
+    '<div class="fld"><span class="lbl">Driver</span><select class="in" id="sc-drv"><option value="">Pick your name</option>'+D.drivers.map(d=>'<option '+(d===(draft?.driver||drvSaved)?'selected':'')+'>'+esc(d)+'</option>').join('')+'<option value="__other">Someone else…</option></select>'+
+      '<input class="in hidden" id="sc-drv-o" placeholder="Your name" style="margin-top:6px"></div>'+
+    '<div class="row"><div class="fld"><span class="lbl">Job number</span><input class="in" id="sc-job" inputmode="numeric" placeholder="Optional" value="'+esc(draft?.job??(last.job||''))+'"></div></div>'+
+    '<div class="fld"><span class="lbl">Notes</span><input class="in" id="sc-notes" placeholder="Optional, e.g. 2 x 2m" value="'+esc(draft?.notes||'')+'"></div>'+
+    '<div id="gps" class="gps wait">Getting your location…</div>'+
+    '<div class="fld"><span class="lbl">Site postcode (only if the location above is wrong)</span><input class="in" id="sc-pc" placeholder="e.g. CF11 8DJ" autocapitalize="characters"></div>'+
+    '<button class="btn pri big" id="sc-go" onclick="submitScan()">Submit</button>'+
+    '<p class="muted" style="text-align:center;margin-top:12px">Problem? Ring the office on '+esc(setting('OfficePhone'))+'</p>';
+  $('sc-drv').onchange=e=>$('sc-drv-o').classList.toggle('hidden',e.target.value!=='__other');
+  if(SC.action)pickAction(SC.action);
+  getGPS();
+}
+function pickAction(a){
+  SC.action=a;
+  document.querySelectorAll('.act').forEach(x=>x.classList.toggle('on',x.dataset.a===a));
+  $('custreq').textContent=a==='Out'?'*':'';
+  $('custwrap').classList.toggle('hidden',a==='In Yard'||a==='Scrap');
+  if(a==='Returned'&&SC.frame.customer&&!$('sc-cust').value)$('sc-cust').value=SC.frame.customer;
+}
+function getGPS(){
+  const box=$('gps');if(!box)return;
+  if(!navigator.geolocation){box.className='gps bad';box.textContent='Location isn\'t available on this phone. Type the site postcode below.';return;}
+  let best=null,tries=0;
+  const done=p=>{SC.lat=p.coords.latitude.toFixed(6);SC.lng=p.coords.longitude.toFixed(6);box.className='gps ok';box.innerHTML='&#10003; Location found ('+Math.round(p.coords.accuracy)+'m). Looking up the address…';
+    geoReverse(SC.lat,SC.lng).then(a=>{SC.addr=a||'';if($('gps'))$('gps').innerHTML='&#10003; '+(a?esc(a):'Location found')+' <span class="muted">('+Math.round(p.coords.accuracy)+'m)</span>';});};
+  const tryOnce=()=>{tries++;navigator.geolocation.getCurrentPosition(p=>{if(!best||p.coords.accuracy<best.coords.accuracy)best=p;if(best.coords.accuracy<=100||tries>=2)done(best);else{box.textContent='Improving accuracy…';setTimeout(tryOnce,800);}},
+    ()=>{if(best)return done(best);box.className='gps bad';box.innerHTML='Location is turned off or blocked. Type the site postcode below, or <a href="#" onclick="getGPS();return false">try again</a>.';},{enableHighAccuracy:true,timeout:8000,maximumAge:0});};
+  tryOnce();
+}
+async function geoReverse(lat,lng){
+  try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat='+lat+'&lon='+lng,{headers:{'Accept-Language':'en-GB'}});const d=await r.json();const a=d.address||{};
+    const parts=[a.house_number&&a.road?a.house_number+' '+a.road:a.road,a.suburb||a.neighbourhood,a.town||a.city||a.village,a.postcode].filter(Boolean);return parts.join(', ')||d.display_name||'';}catch(e){return '';}
+}
+async function geoSearch(q){
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=gb&q='+encodeURIComponent(q),{headers:{'Accept-Language':'en-GB'}});const d=await r.json();return d&&d[0]?{lat:parseFloat(d[0].lat),lng:parseFloat(d[0].lon),name:d[0].display_name}:null;}catch(e){return null;}
+}
+function scanForm(){
+  const dsel=$('sc-drv').value;
+  return{action:SC.action,customer:$('sc-cust').value.trim(),driver:dsel==='__other'?$('sc-drv-o').value.trim():dsel,job:$('sc-job').value.trim(),notes:$('sc-notes').value.trim(),pc:$('sc-pc').value.trim()};
+}
+function saveDraft(){if(SC&&$('sc-go')){try{sessionStorage.setItem('sgp-draft',JSON.stringify(Object.assign({frame:SC.frame.id},scanForm())));sessionStorage.setItem('sgp-frame',SC.frame.id);}catch(e){}}}
+function loadDraft(fid){try{const d=JSON.parse(sessionStorage.getItem('sgp-draft')||'null');sessionStorage.removeItem('sgp-draft');return d&&d.frame===fid?d:null;}catch(e){return null;}}
+function loadLast(){try{const l=JSON.parse(localStorage.getItem('sgp-last')||'{}');return (Date.now()-(l.t||0))<3*3600*1000?l:{};}catch(e){return{};}}
+
+async function submitScan(){
+  const v=scanForm();const fr=SC.frame;
+  if(!v.action)return toast('Tap Delivery, Collection, In Yard or Scrap');
+  if(!v.driver)return toast('Pick your name');
+  let cust=v.customer;
+  if(v.action==='Out'){
+    if(!cust)return toast('Pick the customer');
+    const m=D.customers.find(c=>norm(c.name)===norm(cust));
+    if(!m&&!confirm('"'+cust+'" isn\'t on the customer list. Log it anyway? The office will need to add their email.'))return;
+    if(m)cust=m.name;
+  }
+  if(v.action==='Returned'&&!cust)cust=fr.customer||'';
+  if(fr.lastAction===v.action&&(v.action!=='Out'||norm(fr.customer)===norm(cust))){
+    const when=fr.lastScan?' on '+fmtDT(fr.lastScan):'';
+    if(!confirm(fr.id+' was already logged as '+v.action+when+'. Log it again?'))return;
+  }
+  const btn=$('sc-go');btn.disabled=true;btn.textContent='Saving…';
+  try{
+    let lat=SC.lat,lng=SC.lng,loc=SC.addr||(lat?lat+', '+lng:'');
+    if(v.pc){const r=await geoSearch(v.pc);loc=v.pc.toUpperCase();if(r){lat=r.lat.toFixed(6);lng=r.lng.toFixed(6);}}
+    const now=new Date().toISOString();
+    const afterInv=v.action==='Returned'&&!!fr.invoiced;
+    localStorage.setItem('sgp-driver',v.driver);
+    localStorage.setItem('sgp-last',JSON.stringify({t:Date.now(),customer:v.action==='Out'?cust:'',job:v.job}));
+    // 1) the scan record
+    const scan=await addItem('scans',{Title:fr.id,Action:v.action,Customer:cust,Driver:v.driver,JobNumber:v.job,Notes:v.notes,Location:loc,Latitude:lat,Longitude:lng,ScannedAt:now,ScannedBy:account.username,EmailSent:'',ReturnedAfterInvoice:afterInv});
+    // 2) the frame's current state
+    const upd={Status:v.action,LastScan:now,LastAction:v.action,Location:loc,Latitude:lat,Longitude:lng};
+    if(v.action==='Out'){upd.Customer=cust;upd.DateOut=now;upd.InvoicedDate=null;}
+    else{upd.Customer='';}
+    if(v.action==='In Yard')upd.InvoicedDate=fr.credit?fr.invoiced:null;
+    if(afterInv){upd.CreditDue=true;upd.Notes=fr.customer||cust;}
+    await updItem('frames',fr.iid,upd);
+    // 3) customer email
+    let emailNote='';
+    if((v.action==='Out'||v.action==='Returned')&&cust){
+      const c=D.customers.find(x=>norm(x.name)===norm(cust));
+      if(c&&c.email){
+        try{await sendMail({to:c.email,subject:'A-Frame '+fr.id+' - '+(v.action==='Out'?'Delivery':'Collection')+' Confirmed',html:mailScan(fr.id,v.action,c.name,loc),fromShared:true});emailNote='Email sent to '+c.name+'.';await updItem('scans',scan.id,{EmailSent:'Yes'});}
+        catch(e){emailNote='The customer email didn\'t send ('+e.message+'). The scan is saved.';try{await updItem('scans',scan.id,{EmailSent:'Failed: '+e.message.slice(0,200)});}catch(_){}}
+      }else{emailNote='No email on file for this customer, so nothing was sent.';try{await updItem('scans',scan.id,{EmailSent:'No email on file'});}catch(_){}}
+    }
+    // keep the office copy in step
+    const local=D.frames.find(x=>x.id===fr.id);if(local)Object.assign(local,{status:v.action,customer:upd.Customer,lastScan:now,lastAction:v.action,location:loc,lat,lng,dateOut:v.action==='Out'?now:local.dateOut,invoiced:upd.InvoicedDate===undefined?local.invoiced:upd.InvoicedDate,credit:afterInv||local.credit});
+    const a=ACTIONS.find(x=>x.k===v.action);
+    $('scan-body').innerHTML='<div class="done"><div class="tick">&#10003;</div><h2>'+esc(fr.id)+' logged</h2><p style="margin:8px 0 4px"><b>'+a.t+'</b>'+(cust&&v.action!=='In Yard'&&v.action!=='Scrap'?' &middot; '+esc(cust):'')+'</p><p class="muted">'+esc(emailNote)+'</p>'+
+      (afterInv?'<div class="note warn" style="margin-top:14px;text-align:left">This frame had already been invoiced, so the office has been flagged to check it for a credit.</div>':'')+
+      '<p style="margin-top:22px">Scan the next frame\'s QR code, or</p><button class="btn big" style="margin-top:10px" onclick="openScan(\'\')">Type a frame ID</button>'+
+      (ROLE==='office'?'<button class="btn big" style="margin-top:10px" onclick="go(\'home\')">Back to home</button>':'')+'</div>';
+    history.replaceState(null,'',location.pathname);
+  }catch(e){
+    if(/Signing in again/.test(e.message))return;
+    btn.disabled=false;btn.textContent='Submit';
+    toast('Not saved: '+e.message+'. Check your signal and try again.',8000);
+  }
+}
+async function addFrame(fid){
+  if(!confirm('Add '+fid+' as a new '+typeOf(fid)+' frame, currently in the yard?'))return;
+  busy('Adding…');
+  try{const r=await addItem('frames',{Title:fid,FrameType:typeOf(fid),Status:'In Yard'});busy();D.frames.push(frameFrom({id:r.id,fields:Object.assign({Title:fid},r.fields||{})}));openScan(fid);}
+  catch(e){busy();toast(e.message,6000);}
+}
+
+/* ================= EMAIL ================= */
+async function sendMail({to,subject,html,fromShared}){
+  const msg={subject,body:{contentType:'HTML',content:html},toRecipients:String(to).split(/[,;]+/).map(a=>a.trim()).filter(Boolean).map(a=>({emailAddress:{address:a}}))};
+  const reply=setting('ReplyTo');if(reply)msg.replyTo=[{emailAddress:{address:reply}}];
+  const from=fromShared?setting('SendFrom'):'';
+  if(from){
+    try{await g('/me/sendMail',{method:'POST',body:{message:Object.assign({},msg,{from:{emailAddress:{address:from,name:'Specialist Glass Products'}}}),saveToSentItems:true}});return;}
+    catch(e){console.warn('Send from shared mailbox failed, sending from own mailbox',e);}
+  }
+  await g('/me/sendMail',{method:'POST',body:{message:msg,saveToSentItems:true}});
+}
+// Outlook-safe email layout: tables + bgcolor, no images
+function mailWrap(badge,inner){
+  return '<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F7F7F7" style="background:#F7F7F7;font-family:Segoe UI,Arial,sans-serif;color:#1E2A3D"><tr><td align="center" style="padding:20px 10px">'+
+  '<table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff">'+
+  '<tr><td bgcolor="#06050B" style="background:#06050B;padding:22px 24px;color:#ffffff;font-family:Arial,sans-serif"><div style="font-size:11px;letter-spacing:2px;color:#B9B8C2">SPECIALIST GLASS PRODUCTS LTD</div><div style="font-size:20px;font-weight:bold;margin-top:6px">'+badge+'</div></td></tr>'+
+  '<tr><td bgcolor="#E2BB17" style="background:#E2BB17;height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>'+
+  '<tr><td style="padding:24px;font-size:14px;line-height:1.55">'+inner+'</td></tr>'+
+  '<tr><td style="padding:16px 24px;border-top:1px solid #E1E4EB;font-size:12px;color:#5A6678">Specialist Glass Products Ltd &middot; Unit 2 Milnsbridge Business Centre, Colne Vale Road, Huddersfield HD3 4NY<br>'+esc(setting('OfficePhone'))+(setting('ReplyTo')?' &middot; '+esc(setting('ReplyTo')):'')+'</td></tr>'+
+  '</table></td></tr></table>';
+}
+function mailTable(head,rows,foot){
+  return '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:14px 0;font-size:13px"><tr>'+head.map((h,i)=>'<td style="padding:8px;border-bottom:2px solid #06050B;font-size:11px;letter-spacing:1px;color:#5A6678;'+(i===head.length-1&&foot!==undefined?'text-align:right':'')+'">'+h.toUpperCase()+'</td>').join('')+'</tr>'+
+    rows.map(r=>'<tr>'+r.map((c,i)=>'<td style="padding:8px;border-bottom:1px solid #E1E4EB;'+(i===r.length-1&&foot!==undefined?'text-align:right':'')+'">'+c+'</td>').join('')+'</tr>').join('')+
+    (foot!==undefined?'<tr><td colspan="'+(head.length-1)+'" style="padding:10px 8px;font-weight:bold">Total</td><td style="padding:10px 8px;font-weight:bold;text-align:right">'+foot+'</td></tr>':'')+'</table>';
+}
+const REMINDER=()=>'<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px"><tr><td bgcolor="#FBF3D2" style="background:#FBF3D2;border-left:4px solid #E2BB17;padding:12px 14px;font-size:13px"><b>Please remember</b><br>All frames remain the property of SGP Ltd. Please arrange return within '+overdueDays()+' days of delivery. Any frames not returned within this time will be invoiced on the 1st of the following month.<br><br>Frames can be returned to our usual address, or contact us and where possible we can arrange collection.</td></tr></table>';
+function mailScan(id,action,cust,loc){
+  const out=action==='Out';
+  return mailWrap(out?'Delivery confirmation':'Collection confirmation',
+    'Hi '+esc(cust)+',<br><br>This is to confirm that A-Frame <b>'+esc(id)+'</b> '+(out?'has been delivered to your site':'has been collected from your site. Thank you for keeping it safe')+'.'+
+    mailTable(['Frame ID','Status','Date'],[[ '<b>'+esc(id)+'</b>',out?'Delivered':'Collected',fmtD(new Date())]])+
+    (loc?'<div style="font-size:13px;color:#5A6678">Location: '+esc(loc)+'</div>':'')+(out?REMINDER():'')+
+    '<br>Any questions, just reply to this email.');
+}
+function mailStatement(cust,frames){
+  const total=frames.reduce((s,f)=>s+priceOf(f.id,f.type),0);
+  return mailWrap('A-Frame statement',
+    'Hi '+esc(cust)+',<br><br>Here\'s a summary of the A-frames we currently have out with you that haven\'t yet been invoiced, as of '+fmtD(new Date())+'.'+
+    mailTable(['Delivered','Frame ID','Type','Cost'],frames.map(f=>[fmtD(f.dateOut),'<b>'+esc(f.id)+'</b>',esc(f.type),money(priceOf(f.id,f.type))]),money(total))+REMINDER()+'<br>Any questions, just reply to this email.');
+}
+function mailInvoiceSummary(fs,date,total){
+  const by={};fs.forEach(f=>(by[f.customer]=by[f.customer]||[]).push(f));
+  return mailWrap('Frames marked for invoicing',
+    fs.length+' frame'+(fs.length>1?'s have':' has')+' been marked as invoiced on '+fmtD(date)+' by '+esc(account.name||account.username)+'.'+
+    Object.keys(by).sort().map(c=>'<div style="margin-top:14px;font-weight:bold">'+esc(c)+'</div>'+mailTable(['Frame ID','Type','Date out','Value'],by[c].map(f=>['<b>'+esc(f.id)+'</b>',esc(f.type),fmtD(f.dateOut),money(priceOf(f.id,f.type))]),money(by[c].reduce((s,f)=>s+priceOf(f.id,f.type),0)))).join('')+
+    '<div style="margin-top:10px;font-size:16px;font-weight:bold">Total to invoice: '+money(total)+'</div>');
+}
+function outstandingBy(){const by={};D.frames.filter(f=>f.status==='Out'&&!f.invoiced&&f.customer).forEach(f=>(by[f.customer]=by[f.customer]||[]).push(f));Object.values(by).forEach(a=>a.sort((x,y)=>new Date(x.dateOut)-new Date(y.dateOut)));return by;}
+async function statementOne(encName){
+  const name=decodeURIComponent(encName);const fs=outstandingBy()[name]||[];
+  if(!fs.length)return toast('Nothing outstanding for '+name+' (invoiced frames aren\'t included)');
+  const c=D.customers.find(x=>norm(x.name)===norm(name));
+  if(!c||!c.email)return toast('No email on file for '+name+'. Add one under Customers.',6000);
+  if(!confirm('Email a statement of '+fs.length+' frame(s) to '+name+' ('+c.email+')?'))return;
+  busy('Sending…');try{await sendMail({to:c.email,subject:'Your A-Frame statement — '+name+' ('+fs.length+' frame'+(fs.length>1?'s':'')+')',html:mailStatement(name,fs),fromShared:true});busy();toast('Statement sent to '+name);}catch(e){busy();toast('Not sent: '+e.message,7000);}
+}
+async function statementAll(){
+  const by=outstandingBy();const names=Object.keys(by).sort();
+  const withEmail=names.filter(n=>{const c=D.customers.find(x=>norm(x.name)===norm(n));return c&&c.email;});
+  const without=names.filter(n=>!withEmail.includes(n));
+  if(!withEmail.length)return toast('No customers with outstanding frames have an email on file',6000);
+  if(!confirm('Email statements to '+withEmail.length+' customer(s) with frames out that aren\'t invoiced?'+(without.length?'\n\n'+without.length+' have no email and will be skipped.':'')))return;
+  let ok=0,bad=[];
+  for(let i=0;i<withEmail.length;i++){const n=withEmail[i];busy('Sending '+(i+1)+' of '+withEmail.length+'…');
+    const c=D.customers.find(x=>norm(x.name)===norm(n));
+    try{await sendMail({to:c.email,subject:'Your A-Frame statement — '+n+' ('+by[n].length+' frame'+(by[n].length>1?'s':'')+')',html:mailStatement(n,by[n]),fromShared:true});ok++;}catch(e){bad.push(n);}}
+  busy();
+  modal('<h3>Statements sent</h3><p>'+ok+' sent.</p>'+(bad.length?'<p class="note bad" style="margin-top:8px">Failed: '+bad.map(esc).join(', ')+'</p>':'')+(without.length?'<p class="note warn" style="margin-top:8px">No email on file: '+without.map(esc).join(', ')+'</p>':'')+'<button class="btn" onclick="modal()">Close</button>');
+}
+
+/* ================= SETUP (one-off) ================= */
+async function showSetup(missing){
+  show('v-setup');
+  try{await findLists();}catch(e){}
+  const have=Object.keys(LISTS).filter(k=>LID[k]);
+  $('setup-body').innerHTML=
+    '<div class="note">This page is only needed once, to create the SharePoint lists and bring the frames and customers across from the Google Sheet. Nothing here is published, and the Sheet is read on this computer only.</div>'+
+    '<div class="gh gold">1 &middot; SharePoint lists</div><div class="panel">'+Object.entries(LISTS).map(([k,n])=>'<div>'+(LID[k]?'&#9989;':'&#11036;')+' '+esc(n)+'</div>').join('')+
+      (have.length<6?'<p class="muted" style="margin:10px 0">Creating lists needs the "Sites.Manage.All" permission. If you get a permissions message, ask IT to approve it for the app, or create the lists by hand from the setup guide.</p><button class="btn pri" onclick="setupLists()">Create the missing lists</button>':'<p class="muted" style="margin-top:8px">All lists are there.</p>')+'</div>'+
+    '<div class="gh">2 &middot; Bring data across</div><div class="panel"><p style="margin-bottom:10px">Choose the Google Sheet export (<b>SGP FRAME TRACKER MASTER.xlsx</b>). This copies the frames (with who has them now), the customers, the driver names and, if ticked, every scan from the Logs tab.</p>'+
+      '<input type="file" id="imp-file" accept=".xlsx" class="in" '+(have.length<6?'disabled':'')+'><label style="display:block;margin:10px 0 4px"><input type="checkbox" id="imp-history" checked> Bring the scan history across too, so you can compare with the old system</label><label style="display:block;margin:0 0 10px"><input type="checkbox" id="imp-skiptest" checked> Leave out test frames (TEST-001, TEST-999, Test 1)</label>'+
+      '<button class="btn pri" onclick="setupImport()" '+(have.length<6?'disabled':'')+'>Check the file</button><div id="imp-out"></div></div>'+
+    '<div class="gh">3 &middot; Settings</div><div class="panel"><p>After importing, fill these in the Frame Settings list: <b>DriverAccounts</b> (the driver login), <b>SendFrom</b> (the shared mailbox), <b>ReplyTo</b> and <b>InvoiceNotify</b>.</p></div>'+
+    '<button class="btn" onclick="location.hash=\'\';location.reload()">Done, open the tracker</button>';
+}
+async function setupLists(){
+  busy('Creating lists…');
+  try{
+    await getSite();await findLists();
+    const S=['Sites.Manage.All'];
+    for(const [k,n] of Object.entries(LISTS)){
+      if(LID[k])continue;
+      busy('Creating '+n+'…');
+      const cols=SCHEMA[k].map(([name,t])=>Object.assign({name,displayName:name.replace(/([a-z])([A-Z])/g,'$1 $2')},
+        t==='number'?{number:{}}:t==='date'?{dateTime:{format:'dateTime'}}:t==='bool'?{boolean:{}}:t==='note'?{text:{allowMultipleLines:true}}:{text:{}}));
+      const r=await g('/sites/'+SITE+'/lists',{method:'POST',body:{displayName:n,columns:cols,list:{template:'genericList'}}},S);
+      LID[k]=r.id;
+      try{await g('/sites/'+SITE+'/lists/'+r.id+'/columns/Title',{method:'PATCH',body:{displayName:TITLE_NAME[k]}},S);}catch(e){console.warn('rename Title',e);}
+    }
+    // defaults for settings + prices
+    await loadCols('settings');await loadCols('types');
+    const st=await allItems('settings');const ty=await allItems('types');
+    const reqs=[];
+    Object.entries(DEFAULT_SETTINGS).forEach(([k,[v,n]])=>{if(!st.some(it=>it.fields.Title===k))reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.settings+'/items',body:{fields:toFields('settings',{Title:k,Value:v,Notes:n})}});});
+    Object.entries(DEFAULT_TYPES).forEach(([k,p])=>{if(!ty.some(it=>it.fields.Title===k))reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.types+'/items',body:{fields:toFields('types',{Title:k,Price:p})}});});
+    if(reqs.length)await batch(reqs);
+    busy();toast('Lists created');showSetup();
+  }catch(e){busy();modal('<h3>Couldn\'t create the lists</h3><p class="note bad">'+esc(e.message)+'</p><p>This usually means the app hasn\'t been given permission to create lists (Sites.Manage.All). Ask IT to approve it, or create the lists by hand using the setup guide.</p><button class="btn" onclick="modal()">Close</button>');}
+}
+let IMP=null;
+async function setupImport(){
+  const file=$('imp-file').files[0];if(!file)return toast('Choose the .xlsx file first');
+  if(typeof XLSX==='undefined'){busy('Loading the spreadsheet reader…');await new Promise((res,rej)=>{const s=document.createElement('script');s.src='lib/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});busy();}
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+  const sheet=n=>{const ws=wb.Sheets[Object.keys(wb.Sheets).find(k=>norm(k)===norm(n))];return ws?XLSX.utils.sheet_to_json(ws,{defval:''}):null;};
+  const inv=sheet('Inventory'),cus=sheet('Customer'),logs=sheet('Logs');
+  if(!inv||!cus||!logs)return toast('That file doesn\'t have Inventory, Customer and Logs tabs',6000);
+  const skip=$('imp-skiptest').checked;
+  const pick=(r,...ks)=>{for(const k of ks){const kk=Object.keys(r).find(x=>norm(x)===norm(k));if(kk!==undefined&&r[kk]!=='')return r[kk];}return '';};
+  const dt=v=>v instanceof Date?v:(v?new Date(v):null);
+  // latest log per frame + latest Out
+  const lastLog={},lastOut={},drivers={};
+  logs.forEach(r=>{const id=String(pick(r,'Frame ID')).trim();const t=dt(pick(r,'Timestamp'));if(!id||!t||isNaN(t))return;
+    const a=String(pick(r,'Action')).trim();
+    if(!lastLog[id]||t>lastLog[id].t)lastLog[id]={t,a,loc:String(pick(r,'Location')),lat:pick(r,'Latitude'),lng:pick(r,'Longitude'),rai:norm(pick(r,'Returned after invoice'))==='yes',credit:String(pick(r,'Credit issued?')),cust:String(pick(r,'Customer'))};
+    if(norm(a)==='out'&&(!lastOut[id]||t>lastOut[id].t))lastOut[id]={t};
+    const d=String(pick(r,'Driver')).trim();if(d.length>2)drivers[d.replace(/\b\w/g,c=>c.toUpperCase())]=1;});
+  const frames=[];
+  inv.forEach(r=>{const id=String(pick(r,'Frame ID')).trim();if(!id)return;if(skip&&/^test/i.test(id))return;
+    const st=String(pick(r,'Status')).trim()||'In Yard';const l=lastLog[id]||{};
+    const credit=!!(l.rai&&!l.credit&&norm(l.a)==='returned');
+    frames.push({Title:id,FrameType:typeOf(id),Status:st,Customer:st==='Out'?String(pick(r,'Customer')).trim():'',DateOut:st==='Out'&&lastOut[id]?lastOut[id].t:null,
+      LastScan:l.t||null,LastAction:l.a||'',Location:l.loc||'',Latitude:l.lat,Longitude:l.lng,InvoicedDate:dt(pick(r,'Invoiced Date')),CreditDue:credit,Notes:credit?l.cust:''});});
+  const seen=new Set();const customers=[];
+  cus.forEach(r=>{const n=String(pick(r,'Customer Name')).trim();if(!n||seen.has(norm(n)))return;seen.add(norm(n));customers.push({Title:n,Email:String(pick(r,'Email address','Email')).trim(),Phone:String(pick(r,'Phone')).trim()});});
+  const drv=Object.keys(drivers).sort();
+  // scan history from the Logs tab
+  const hist=[];
+  if($('imp-history').checked){
+    logs.forEach(r=>{const id=String(pick(r,'Frame ID')).trim();const t=dt(pick(r,'Timestamp'));if(!id||!t||isNaN(t))return;if(skip&&/^test/i.test(id))return;
+      const em=String(pick(r,'Email Sent')).trim();
+      hist.push({Title:id,Action:String(pick(r,'Action')).trim(),Customer:String(pick(r,'Customer')).trim(),Driver:String(pick(r,'Driver')).trim(),JobNumber:String(pick(r,'Job Number')).trim(),
+        Notes:String(pick(r,'Notes')).trim(),Location:String(pick(r,'Location')).trim(),Latitude:pick(r,'Latitude'),Longitude:pick(r,'Longitude'),ScannedAt:t,
+        ScannedBy:'Google Sheet (imported)',EmailSent:em||'',ReturnedAfterInvoice:norm(pick(r,'Returned after invoice'))==='yes'});});
+  }
+  // what's already there
+  await Promise.all(['frames','customers','drivers','scans'].map(loadCols));
+  const [ef,ec,ed,es]=await Promise.all([allItems('frames'),allItems('customers'),allItems('drivers'),hist.length?allItems('scans',"fields/ScannedBy eq 'Google Sheet (imported)'"):Promise.resolve([])]);
+  const has=(arr,t)=>arr.some(it=>norm(it.fields.Title)===norm(t));
+  IMP={frames:frames.filter(f=>!has(ef,f.Title)),customers:customers.filter(c=>!has(ec,c.Title)),drivers:drv.filter(d=>!has(ed,d)),history:es.length?[]:hist,historyThere:es.length};
+  const sgp=customers.filter(c=>/specialistglass\.co\.uk$/i.test(c.Email)).length;
+  const outN=frames.filter(f=>f.Status==='Out').length;
+  $('imp-out').innerHTML='<div class="note" style="margin-top:12px"><b>Ready to copy:</b><br>'+IMP.frames.length+' frames ('+outN+' out with customers, '+frames.filter(f=>f.CreditDue).length+' flagged for credit)'+(frames.length-IMP.frames.length?' · '+(frames.length-IMP.frames.length)+' already there':'')+
+    '<br>'+IMP.customers.length+' customers'+(customers.length-IMP.customers.length?' · '+(customers.length-IMP.customers.length)+' already there':'')+
+    '<br>'+IMP.drivers.length+' driver names: '+esc(IMP.drivers.join(', '))+
+    (hist.length?'<br>'+(IMP.historyThere?'Scan history already copied ('+IMP.historyThere+' scans), so it won\'t be added again':IMP.history.length+' scans from the old system (Logs tab)'):'')+'</div>'+
+    (sgp?'<div class="note warn">'+sgp+' customers have an SGP email address rather than their own. Emails to them will come to the office until real addresses are added.</div>':'')+
+    '<div class="prog hidden" id="imp-prog"><div></div></div><button class="btn pri" id="imp-go" onclick="setupImportGo()">Copy into SharePoint</button>';
+}
+async function setupImportGo(){
+  if(!IMP)return;$('imp-go').disabled=true;$('imp-prog').classList.remove('hidden');
+  const reqs=[];
+  IMP.frames.forEach(f=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.frames+'/items',body:{fields:toFields('frames',f)}}));
+  IMP.customers.forEach(c=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.customers+'/items',body:{fields:toFields('customers',c)}}));
+  IMP.drivers.forEach(d=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.drivers+'/items',body:{fields:{Title:d}}}));
+  IMP.history.forEach(h=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.scans+'/items',body:{fields:toFields('scans',h)}}));
+  try{
+    await batch(reqs,(n,t)=>{$('imp-prog').firstChild.style.width=Math.round(n/t*100)+'%';});
+    $('imp-out').innerHTML+='<div class="note ok" style="margin-top:10px">Done: '+reqs.length+' rows copied. Check a few in SharePoint, then open the tracker.</div>';IMP=null;
+  }catch(e){$('imp-go').disabled=false;toast('Stopped: '+e.message+'. Running it again only adds what\'s missing.',9000);}
+}
+</script>
+</body>
+</html>
