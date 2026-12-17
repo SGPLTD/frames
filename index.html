@@ -154,6 +154,48 @@ table.t{width:100%;border-collapse:collapse;background:#fff;font-size:.85rem;}
 .modal h3{margin-bottom:10px;}
 .prog{height:6px;background:var(--line);margin:10px 0;}
 .prog div{height:100%;background:var(--cobalt);width:0;transition:width .2s;}
+/* back button in headers */
+.hd-btn{border:1px solid #3A3944;padding:6px 10px;color:#fff;font-size:.8rem;}
+.hd-btn:hover{border-color:var(--gold);}
+/* phones */
+@media(max-width:640px){
+  html,body{font-size:15px;}
+  .band{padding:22px 16px 24px;}
+  .band .logo{height:34px;margin-bottom:18px;}
+  .band h1{font-size:1.7rem;}
+  .stats{gap:8px;}
+  .stat{flex:1 1 calc(50% - 8px);min-width:0;padding:8px 10px;}
+  .stat b{font-size:1.3rem;}
+  .body{padding:20px 12px 6px;}
+  .card{padding:14px 12px;gap:12px;}
+  .card .ic{width:40px;height:40px;}
+  .card .tt{font-size:1rem;}
+  .wrap{padding:12px 10px 110px;}
+  .row{flex-direction:column;align-items:stretch;}
+  .row>*{flex:none;width:100%;}
+  .hd h1{font-size:1.05rem;}
+  .cust-h{padding:12px 10px;flex-wrap:wrap;gap:6px;}
+  .cust-h .nm{flex:1 1 100%;}
+  .fr .meta{min-width:0;flex:1 1 100%;}
+  #map{height:62vh;min-height:300px;}
+  .modal-bg{padding:10px 6px;}
+  .modal{padding:14px 12px;}
+  .sticky-foot .inner{flex-wrap:wrap;}
+  .sticky-foot .inner #invcount{flex:1 1 100%;}
+  .sticky-foot .inner .in,.sticky-foot .inner .btn{flex:1 1 45%!important;}
+  .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;}
+  .chip{white-space:nowrap;}
+  /* tables become stacked cards */
+  .tscroll.resp{border:0;overflow:visible;}
+  table.resp thead{display:none;}
+  table.resp,table.resp tbody,table.resp tr,table.resp td{display:block;width:100%;}
+  table.resp tr{background:#fff;border:1px solid var(--line);border-radius:4px;margin-bottom:8px;padding:6px 10px;position:relative;}
+  table.resp td{border:0;padding:3px 0;display:flex;gap:10px;text-align:left!important;}
+  table.resp td::before{content:attr(data-label);flex:0 0 92px;font-size:.66rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding-top:2px;}
+  table.resp td[data-label=""]::before{display:none;}
+  table.resp td.cb{position:absolute;right:8px;top:8px;width:auto;}
+  table.resp td.cb input{width:22px;height:22px;}
+}
 @media print{.noprint{display:none!important;}body{background:#fff;}}
 .qrsheet{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;padding:8mm;background:#fff;}
 .qrl{border:1px solid #000;padding:4mm;text-align:center;page-break-inside:avoid;}
@@ -190,9 +232,9 @@ table.t{width:100%;border-collapse:collapse;background:#fff;font-size:.85rem;}
   </div>
   <div class="body">
     <div class="gh gold">Day to day</div>
-    <div class="cards two">
+    <div class="cards">
+      <button class="card" onclick="go('map')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span class="tx"><span class="tt">Frame Tracker Map</span><span class="ds">Where frames were last scanned &middot; plan collections by area</span></span><span class="go">&#8250;</span></button>
       <button class="card" onclick="go('out')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2zM13 10h4l4 3v3h-8z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></span><span class="tx"><span class="tt">Frames out</span><span class="ds">Who's got which frames, grouped by customer, oldest first &middot; send statements</span></span><span class="go">&#8250;</span></button>
-      <button class="card" onclick="go('map')"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span class="tx"><span class="tt">Map</span><span class="ds">Where frames were last scanned &middot; plan collections by area</span></span><span class="go">&#8250;</span></button>
     </div>
     <div class="gh">Office</div>
     <div class="cards three">
@@ -209,24 +251,17 @@ table.t{width:100%;border-collapse:collapse;background:#fff;font-size:.85rem;}
   <div class="foot"><span id="who"></span> &middot; <button onclick="signOut()">Sign out</button></div>
 </div>
 
-<!-- OFFICE SECTIONS share one header + tabs -->
+<!-- OFFICE SECTIONS share one header with a back button -->
 <div id="v-office" class="hidden">
-  <div class="hd"><div class="hd-top"><button class="hd-back" onclick="go('home')">&#8592; Home</button><button class="hd-back" onclick="refresh()">&#8635; Refresh</button></div>
+  <div class="hd"><div class="hd-top"><button class="hd-back hd-btn" onclick="go('home')">&#8592; Back to home</button><button class="hd-back" onclick="refresh()">&#8635; Refresh</button></div>
     <div class="hd-eb">A-Frame Tracker</div><h1 id="office-title">Frames out</h1></div>
   <div class="gold-bar"></div>
-  <div class="tabs" id="tabs">
-    <button class="tab" data-v="out" onclick="go('out')">Frames out</button>
-    <button class="tab" data-v="map" onclick="go('map')">Map</button>
-    <button class="tab" data-v="invoice" onclick="go('invoice')">Invoicing</button>
-    <button class="tab" data-v="frames" onclick="go('frames')">All frames</button>
-    <button class="tab" data-v="customers" onclick="go('customers')">Customers</button>
-  </div>
   <div class="wrap" id="office-body"></div>
 </div>
 
 <!-- SCAN -->
 <div id="v-scan" class="hidden">
-  <div class="hd"><div class="hd-top"><button class="hd-back office-only" onclick="go('home')">&#8592; Home</button><span></span></div>
+  <div class="hd"><div class="hd-top"><button class="hd-back hd-btn office-only" onclick="go('home')">&#8592; Back to home</button><span></span></div>
     <div class="hd-eb">A-Frame Tracker</div><h1>Log a frame</h1></div>
   <div class="gold-bar"></div>
   <div class="wrap" id="scan-body"></div>
@@ -275,6 +310,7 @@ const SCHEMA={
 };
 const TITLE_NAME={frames:'Frame ID',scans:'Frame ID',customers:'Customer',types:'Frame Type',drivers:'Driver',settings:'Setting'};
 const DEFAULT_SETTINGS={
+  OfficeUsers:['','Email addresses of the people allowed into the office side, comma separated. Blank = anyone with an SGP login.'],
   DriverAccounts:['','Email address(es) of the generic driver login, comma separated. These accounts only ever see the scan screen.'],
   SendFrom:['','Shared mailbox customer emails come from, e.g. a frames@ shared mailbox. The sender needs Send As on it. Leave blank to send from whoever is signed in.'],
   ReplyTo:['','Where customer replies go, e.g. the office or accounts email.'],
@@ -331,10 +367,11 @@ async function initAuth(){
   if(account)pca.setActiveAccount(account);
 }
 async function signIn(){
+  try{localStorage.removeItem('sgp-signed-out');}catch(e){}
   if(inIframe){try{const r=await pca.loginPopup({scopes:SCOPES});account=r.account;pca.setActiveAccount(account);await start();}catch(e){toast('Sign-in was cancelled or blocked: '+e.message,6000);}return;}
   pca.loginRedirect({scopes:SCOPES});
 }
-function signOut(){if(!confirm('Sign out of the frame tracker on this device?'))return;pca.logoutRedirect({account,postLogoutRedirectUri:CONFIG.redirectUri});}
+function signOut(){if(!confirm('Sign out of the frame tracker on this device?'))return;try{localStorage.setItem('sgp-signed-out','1');}catch(e){}pca.logoutRedirect({account,postLogoutRedirectUri:CONFIG.redirectUri});}
 async function token(scopes){
   scopes=scopes||SCOPES;
   try{return (await pca.acquireTokenSilent({scopes,account})).accessToken;}
@@ -439,18 +476,35 @@ async function start(){
   if(location.hash==='#setup')sessionStorage.setItem('sgp-setup','1');
   if(!account){
     if(fid)sessionStorage.setItem('sgp-frame',fid);
+    // go straight to Microsoft (it usually signs you back in without asking) unless the person
+    // signed out on purpose, or we've just tried and come back without an account
+    let signedOut=false;try{signedOut=localStorage.getItem('sgp-signed-out')==='1';}catch(e){}
+    if(!inIframe&&!signedOut&&!sessionStorage.getItem('sgp-auth-tried')){
+      sessionStorage.setItem('sgp-auth-tried','1');busy('Signing you in…');
+      try{await pca.loginRedirect({scopes:SCOPES});return;}catch(e){busy();console.warn(e);}
+    }
     $('signin-frame').classList.toggle('hidden',!fid);
     if(fid)$('signin-frame').innerHTML='Frame <b>'+esc(fid)+'</b> &middot; sign in and the form will open.';
     show('v-signin');return;
   }
-  sessionStorage.removeItem('sgp-frame');
+  sessionStorage.removeItem('sgp-frame');sessionStorage.removeItem('sgp-auth-tried');
   $('who').textContent='Signed in as '+(account.username||account.name);
-  if(sessionStorage.getItem('sgp-setup')){sessionStorage.removeItem('sgp-setup');return showSetup();}
+  if(sessionStorage.getItem('sgp-setup')){
+    sessionStorage.removeItem('sgp-setup');
+    try{await loadCore();}catch(e){return showSetup(e.missing);}   // first run: lists not made yet
+    const ou=String(setting('OfficeUsers')).split(/[,;\s]+/).map(norm).filter(Boolean),dr=String(setting('DriverAccounts')).split(/[,;\s]+/).map(norm).filter(Boolean);
+    if(dr.includes(norm(account.username))||(ou.length&&!ou.includes(norm(account.username))))return noAccess();
+    return showSetup();
+  }
   busy('Loading…');
   try{await loadCore();}
   catch(e){busy();if(e.message==='missing-lists')return showSetup(e.missing);toast('Could not load: '+e.message,8000);return;}
   const drivers=String(setting('DriverAccounts')).split(/[,;\s]+/).map(norm).filter(Boolean);
-  ROLE=drivers.includes(norm(account.username))?'driver':'office';
+  const office=String(setting('OfficeUsers')).split(/[,;\s]+/).map(norm).filter(Boolean);
+  const me=norm(account.username);
+  ROLE=drivers.includes(me)?'driver':(!office.length||office.includes(me))?'office':'none';
+  if(ROLE==='none'){busy();return noAccess();}
+  if(ROLE==='office')addMissingSettings();
   document.querySelectorAll('.office-only').forEach(x=>x.classList.toggle('hidden',ROLE!=='office'));
   if(fid){busy();return openScan(fid);}
   if(ROLE==='driver'){busy();return openScan('');}
@@ -462,6 +516,18 @@ window.addEventListener('load',async()=>{
   start();
 });
 
+function noAccess(){
+  show('v-signin');
+  $('signin-sub').textContent='You\'re signed in as '+account.username+', but you don\'t have access to the frame tracker. Speak to Becks if you need it.';
+  $('signin-frame').classList.add('hidden');
+  document.querySelector('#v-signin .body').innerHTML='<button class="btn big" onclick="signOut()">Sign out</button>';
+}
+// new settings added in later versions get their row in the Frame Settings list automatically
+async function addMissingSettings(){
+  try{const have=new Set((await allItems('settings')).map(it=>it.fields.Title));
+    for(const [k,[v,n]] of Object.entries(DEFAULT_SETTINGS))if(!have.has(k))await addItem('settings',{Title:k,Value:v,Notes:n});}catch(e){console.warn('settings',e);}
+}
+
 /* ---------- navigation ---------- */
 function go(v){
   if(ROLE==='driver'&&v!=='scan'){return openScan('');}
@@ -469,12 +535,14 @@ function go(v){
   if(v==='home'){renderHome();show('v-home');history.replaceState(null,'',location.pathname);return;}
   if(v==='settings'){renderSettings();return;}
   show('v-office');
-  document.querySelectorAll('#tabs .tab').forEach(t=>t.classList.toggle('on',t.dataset.v===v));
-  const titles={out:'Frames out',map:'Map',invoice:'Invoicing',frames:'All frames',customers:'Customers'};
+  const titles={out:'Frames out',map:'Frame Tracker Map',invoice:'Invoicing',frames:'All frames',customers:'Customers'};
   $('office-title').textContent=titles[v]||'';
   if(!D.loaded){busy('Loading frames…');loadFrames().then(()=>{busy();render();}).catch(e=>{busy();toast(e.message,6000);});return;}
   render();
 }
+// give each cell its column name so tables can stack on phones
+function labelTables(root){(root||document).querySelectorAll('table.resp').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(th=>th.textContent.trim());
+  t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.setAttribute('data-label',h[i]||'')));});}
 function render(){
   if(VIEW==='home')return renderHome();
   ({out:renderOut,map:renderMap,invoice:renderInvoice,frames:renderFrames,customers:renderCustomers}[VIEW]||(()=>{}))();
@@ -570,17 +638,18 @@ function renderInvoice(){
   const today=new Date().toISOString().slice(0,10);
   $('office-body').innerHTML=
     (credits.length?'<div class="gh gold">Credits to check</div><div class="panel"><p class="muted" style="margin-bottom:8px">These frames came back after they were invoiced. Inspect them, raise a credit if they pass, then tick them off.</p>'+
-      '<table class="t"><tr><th>Frame</th><th>Customer invoiced</th><th>Invoiced</th><th class="num">Value</th><th></th></tr>'+
-      credits.map(f=>'<tr><td><b>'+esc(f.id)+'</b></td><td>'+esc(f.notes||'')+'</td><td>'+fmtD(f.invoiced)+'</td><td class="num">'+money(priceOf(f.id,f.type))+'</td><td class="num"><button class="btn sm" onclick="creditDone(\''+esc(f.id)+'\')">Credit sorted</button></td></tr>').join('')+'</table></div>':'')+
+      '<table class="t resp"><thead><tr><th>Frame</th><th>Customer invoiced</th><th>Invoiced</th><th class="num">Value</th><th></th></tr></thead><tbody>'+
+      credits.map(f=>'<tr><td><b>'+esc(f.id)+'</b></td><td>'+esc(f.notes||'')+'</td><td>'+fmtD(f.invoiced)+'</td><td class="num">'+money(priceOf(f.id,f.type))+'</td><td class="num"><button class="btn sm" onclick="creditDone(\''+esc(f.id)+'\')">Credit sorted</button></td></tr>').join('')+'</tbody></table></div>':'')+
     '<div class="gh">Mark as invoiced</div>'+
     '<div class="chips"><button class="chip '+(invFilter==='due'?'on':'')+'" onclick="invFilter=\'due\';renderInvoice()">Out '+overdueDays()+'+ days</button><button class="chip '+(invFilter==='all'?'on':'')+'" onclick="invFilter=\'all\';renderInvoice()">All not invoiced</button></div>'+
-    (rows.length?'<div class="tscroll"><table class="t"><thead><tr><th><input type="checkbox" onchange="invAll(this.checked)"></th><th>Customer</th><th>Frame</th><th>Out</th><th>Days</th><th class="num">Value</th></tr></thead><tbody>'+
-      rows.map(f=>'<tr class="click" onclick="invTog(\''+esc(f.id)+'\',event)"><td><input type="checkbox" data-id="'+esc(f.id)+'" '+(invSel.has(f.id)?'checked':'')+'></td><td>'+esc(f.customer)+'</td><td><b>'+esc(f.id)+'</b></td><td>'+fmtD(f.dateOut)+'</td><td>'+ageBadge(daysSince(f.dateOut))+'</td><td class="num">'+money(priceOf(f.id,f.type))+'</td></tr>').join('')+
+    (rows.length?'<div class="tscroll resp"><table class="t resp"><thead><tr><th><input type="checkbox" onchange="invAll(this.checked)"></th><th>Customer</th><th>Frame</th><th>Out</th><th>Days</th><th class="num">Value</th></tr></thead><tbody>'+
+      rows.map(f=>'<tr class="click" onclick="invTog(\''+esc(f.id)+'\',event)"><td class="cb"><input type="checkbox" data-id="'+esc(f.id)+'" '+(invSel.has(f.id)?'checked':'')+'></td><td>'+esc(f.customer)+'</td><td><b>'+esc(f.id)+'</b></td><td>'+fmtD(f.dateOut)+'</td><td>'+ageBadge(daysSince(f.dateOut))+'</td><td class="num">'+money(priceOf(f.id,f.type))+'</td></tr>').join('')+
       '</tbody></table></div>':'<div class="note ok">Nothing waiting to be invoiced.</div>')+
     '<div class="gh gold" style="margin-top:26px">Invoiced to date</div><div id="revenue"><p class="muted">Loading…</p></div>'+
     '<div class="gh" style="margin-top:26px">Totals</div>'+totalsTable()+
     '<div class="sticky-foot noprint '+(rows.length?'':'hidden')+'" id="invfoot"><div class="inner"><span id="invcount" class="muted" style="flex:1"></span><input type="date" class="in" id="invdate" value="'+today+'" style="flex:none;width:auto"><button class="btn pri" style="flex:none" onclick="markInvoiced()">Mark as invoiced</button></div></div>';
   invCount();
+  labelTables();
   loadRevenue();
 }
 let REV=null;
@@ -663,9 +732,10 @@ function renderFrames(){
 function frameSort(a,b){const ta=typeOf(a.id),tb=typeOf(b.id);return ta.localeCompare(tb,undefined,{numeric:true})||a.id.localeCompare(b.id,undefined,{numeric:true});}
 function renderFrameRows(){
   const rows=D.frames.filter(f=>(frSt==='all'||f.status===frSt)&&(!frQ||norm(f.id).includes(norm(frQ))||norm(f.customer).includes(norm(frQ)))).sort(frameSort);
-  $('frrows').innerHTML='<p class="muted" style="margin-bottom:6px">'+rows.length+' frames</p><div class="tscroll"><table class="t"><thead><tr><th>Frame</th><th>Status</th><th>Customer</th><th>Last scan</th><th>Location</th></tr></thead><tbody>'+
+  $('frrows').innerHTML='<p class="muted" style="margin-bottom:6px">'+rows.length+' frames</p><div class="tscroll resp"><table class="t resp"><thead><tr><th>Frame</th><th>Status</th><th>Customer</th><th>Last scan</th><th>Location</th></tr></thead><tbody>'+
     rows.map(f=>'<tr class="click" onclick="frameDetail(\''+esc(f.id)+'\')"><td><b>'+esc(f.id)+'</b></td><td>'+statusBadge(f.status)+(f.invoiced?' <span class="badge inv">Inv</span>':'')+(f.credit?' <span class="badge credit">Credit</span>':'')+'</td><td>'+esc(f.customer)+'</td><td>'+fmtD(f.lastScan)+'</td><td class="muted">'+esc(f.location)+'</td></tr>').join('')+
     '</tbody></table></div>';
+  labelTables();
 }
 async function frameDetail(id){
   const f=D.frames.find(x=>x.id===id);if(!f)return;
@@ -722,8 +792,9 @@ function renderCustRows(){
   const outBy={};D.frames.filter(f=>f.status==='Out').forEach(f=>outBy[norm(f.customer)]=(outBy[norm(f.customer)]||0)+1);
   const rows=D.customers.filter(c=>!cuQ||norm(c.name).includes(norm(cuQ))||norm(c.email).includes(norm(cuQ)));
   const shown=rows.slice(0,200);
-  $('curows').innerHTML='<p class="muted" style="margin-bottom:6px">'+rows.length+' customers'+(rows.length>200?' (showing the first 200, search to narrow down)':'')+'</p><div class="tscroll"><table class="t"><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th class="num">Frames out</th></tr></thead><tbody>'+
+  $('curows').innerHTML='<p class="muted" style="margin-bottom:6px">'+rows.length+' customers'+(rows.length>200?' (showing the first 200, search to narrow down)':'')+'</p><div class="tscroll resp"><table class="t resp"><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th class="num">Frames out</th></tr></thead><tbody>'+
     shown.map(c=>'<tr class="click" onclick="custEdit(\''+c.iid+'\')"><td><b>'+esc(c.name)+'</b></td><td>'+(c.email?esc(c.email):'<span class="badge over">No email</span>')+(/specialistglass\.co\.uk$/i.test(c.email)?' <span class="badge warn">SGP address</span>':'')+'</td><td class="muted">'+esc(c.phone)+'</td><td class="num">'+(outBy[norm(c.name)]||'')+'</td></tr>').join('')+'</tbody></table></div>';
+  labelTables();
 }
 function custEdit(iid){
   const c=D.customers.find(x=>x.iid===iid)||{name:'',email:'',phone:''};
@@ -749,7 +820,7 @@ async function custSave(iid){
 /* ================= SETTINGS ================= */
 function renderSettings(){
   const base=CONFIG.siteUrl+'/Lists/';
-  show('v-office');document.querySelectorAll('#tabs .tab').forEach(t=>t.classList.remove('on'));$('office-title').textContent='Prices, drivers & settings';
+  show('v-office');$('office-title').textContent='Prices, drivers & settings';
   $('office-body').innerHTML='<div class="note">These are kept in SharePoint lists so they can be changed without touching the app. Open a list, edit it like a spreadsheet, then tap Refresh here.</div>'+
     '<div class="panel"><b>Prices</b> &middot; Frame Types list<br>'+Object.entries(D.types).map(([t,p])=>esc(t)+' '+money(p)).join(' &middot; ')+'</div>'+
     '<div class="panel"><b>Drivers</b> &middot; Frame Drivers list (the names drivers pick from)<br>'+(D.drivers.map(esc).join(', ')||'<span class="muted">None yet</span>')+'</div>'+
@@ -920,7 +991,7 @@ async function sendMail({to,subject,html,fromShared}){
 function mailWrap(badge,inner){
   return '<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F7F7F7" style="background:#F7F7F7;font-family:Segoe UI,Arial,sans-serif;color:#1E2A3D"><tr><td align="center" style="padding:20px 10px">'+
   '<table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff">'+
-  '<tr><td bgcolor="#06050B" style="background:#06050B;padding:22px 24px;color:#ffffff;font-family:Arial,sans-serif"><div style="font-size:11px;letter-spacing:2px;color:#B9B8C2">SPECIALIST GLASS PRODUCTS LTD</div><div style="font-size:20px;font-weight:bold;margin-top:6px">'+badge+'</div></td></tr>'+
+  '<tr><td bgcolor="#06050B" style="background:#06050B;padding:20px 24px;color:#ffffff;font-family:Arial,sans-serif"><table width="100%" cellpadding="0" cellspacing="0"><tr><td style="color:#ffffff;font-family:Arial,sans-serif;vertical-align:middle"><div style="font-size:11px;letter-spacing:2px;color:#B9B8C2">SPECIALIST GLASS PRODUCTS LTD</div><div style="font-size:20px;font-weight:bold;margin-top:6px;color:#ffffff">'+badge+'</div></td><td align="right" style="vertical-align:middle"><img src="'+CONFIG.appUrl+'img/sgp-logo.png" alt="SGP" height="34" style="height:34px;width:auto;border:0;display:block"></td></tr></table></td></tr>'+
   '<tr><td bgcolor="#E2BB17" style="background:#E2BB17;height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>'+
   '<tr><td style="padding:24px;font-size:14px;line-height:1.55">'+inner+'</td></tr>'+
   '<tr><td style="padding:16px 24px;border-top:1px solid #E1E4EB;font-size:12px;color:#5A6678">Specialist Glass Products Ltd &middot; Unit 2 Milnsbridge Business Centre, Colne Vale Road, Huddersfield HD3 4NY<br>'+esc(setting('OfficePhone'))+(setting('ReplyTo')?' &middot; '+esc(setting('ReplyTo')):'')+'</td></tr>'+
