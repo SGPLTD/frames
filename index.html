@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#06050B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>SGP A-Frame Tracker</title>
-<link rel="icon" type="image/png" href="img/favicon.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="img/favicon.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="SGP Frames">
 <link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="lib/MarkerCluster.css">
 <link rel="stylesheet" href="lib/MarkerCluster.Default.css">
@@ -363,7 +363,9 @@ async function initAuth(){
   await pca.initialize();
   const res=await pca.handleRedirectPromise().catch(e=>{console.error(e);return null;});
   if(res&&res.account)account=res.account;
-  if(!account){const a=pca.getAllAccounts();if(a.length)account=a[0];}
+  // use the account the stock app last used on this browser, not just the first one saved
+  if(!account)account=pca.getActiveAccount()||null;
+  if(!account){const a=pca.getAllAccounts();if(a.length)account=a.find(x=>/@specialistglass\.co\.uk$/i.test(x.username))||a[0];}
   if(account)pca.setActiveAccount(account);
 }
 async function signIn(){
@@ -377,7 +379,9 @@ async function token(scopes){
   try{return (await pca.acquireTokenSilent({scopes,account})).accessToken;}
   catch(e){
     if(inIframe||scopes!==SCOPES){const r=await pca.acquireTokenPopup({scopes,account});return r.accessToken;}
-    saveDraft();pca.acquireTokenRedirect({scopes,account});throw new Error('Signing in again…');
+    console.warn('[SGP sign-in] silent sign-in failed:',e.errorCode||'',e.message||e);
+    try{sessionStorage.setItem('sgp-auth-err',(e.errorCode||'')+' '+(e.message||'').slice(0,200));}catch(_){}
+    saveDraft();pca.acquireTokenRedirect({scopes,account,loginHint:account&&account.username});throw new Error('Signing in again…');
   }
 }
 
@@ -481,6 +485,7 @@ async function start(){
     let signedOut=false;try{signedOut=localStorage.getItem('sgp-signed-out')==='1';}catch(e){}
     if(!inIframe&&!signedOut&&!sessionStorage.getItem('sgp-auth-tried')){
       sessionStorage.setItem('sgp-auth-tried','1');busy('Signing you in…');
+      console.warn('[SGP sign-in] no saved account on this browser, going to Microsoft');
       try{await pca.loginRedirect({scopes:SCOPES});return;}catch(e){busy();console.warn(e);}
     }
     $('signin-frame').classList.toggle('hidden',!fid);
@@ -530,7 +535,7 @@ async function addMissingSettings(){
 
 /* ---------- navigation ---------- */
 function go(v){
-  if(ROLE==='driver'&&v!=='scan'){return openScan('');}
+  if(ROLE==='driver'&&v!=='scan'&&v!=='map'){return openScan('');}
   VIEW=v;
   if(v==='home'){renderHome();show('v-home');history.replaceState(null,'',location.pathname);return;}
   if(v==='settings'){renderSettings();return;}
@@ -596,30 +601,62 @@ function renderMap(){
   $('office-body').innerHTML=
     '<div class="chips">'+[['all','All out'],['notinv','Not invoiced'],['over','Overdue'],['inv','Invoiced']].map(([k,t])=>'<button class="chip '+(mapFilter===k?'on':'')+'" onclick="mapFilter=\''+k+'\';drawPins();document.querySelectorAll(\'.chips .chip\').forEach(c=>c.classList.toggle(\'on\',c===this))">'+t+'</button>').join('')+'</div>'+
     '<div class="row" style="margin-bottom:10px"><select class="in" onchange="mapCust=this.value;drawPins()"><option value="">All customers</option>'+custs.map(c=>'<option '+(c===mapCust?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'+
-    '<input class="in" id="mappc" placeholder="Postcode or town, e.g. CF11" onkeydown="if(event.key===\'Enter\')mapSearch()"><button class="btn" style="flex:none" onclick="mapSearch()">Find</button></div>'+
-    '<div id="map"></div><p class="muted" style="margin-top:8px"><span style="color:var(--cobalt)">&#9679;</span> out &nbsp; <span style="color:#C99A00">&#9679;</span> '+warnDays()+'+ days &nbsp; <span style="color:var(--red)">&#9679;</span> '+overdueDays()+'+ days &nbsp; <span style="color:#8896A8">&#9679;</span> invoiced</p>';
+    '<input class="in" id="mappc" placeholder="Postcode or town, e.g. CF11" onkeydown="if(event.key===\'Enter\')mapSearch()"><button class="btn" style="flex:none" onclick="mapSearch()">Find</button><button class="btn pri" style="flex:none" onclick="mapNearMe()">Near me</button></div>'+
+    '<div id="map"></div><p class="muted" style="margin-top:8px"><span style="color:var(--cobalt)">&#9679;</span> out &nbsp; <span style="color:#C99A00">&#9679;</span> '+warnDays()+'+ days &nbsp; <span style="color:var(--red)">&#9679;</span> '+overdueDays()+'+ days &nbsp; <span style="color:#8896A8">&#9679;</span> invoiced</p><div id="arealist"></div>';
   if(map){map.remove();map=null;}
   map=L.map('map').setView([53.64,-1.78],6);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap'}).addTo(map);
   drawPins(true);
+  map.on('moveend',areaList);
+}
+// customer phone, ignoring the SGP office number the old Sheet used as a placeholder
+function custPhone(name){
+  const c=D.customers.find(x=>norm(x.name)===norm(name));const p=c&&String(c.phone||'').trim();
+  if(!p)return '';
+  const digits=s=>String(s).replace(/\D/g,'');
+  return digits(p)===digits(setting('OfficePhone'))?'':p;
+}
+function telLink(p){return p?'<a href="tel:'+esc(p.replace(/[^\d+]/g,''))+'" style="font-weight:700;color:var(--cobalt);text-decoration:none">&#9742; '+esc(p)+'</a>':'<span class="muted">No number yet</span>';}
+function mapFrames(){
+  return D.frames.filter(f=>f.status==='Out'&&f.lat!=null&&f.lng!=null&&f.lat!==''&&(!mapCust||f.customer===mapCust)).filter(f=>{
+    const d=daysSince(f.dateOut);
+    return mapFilter==='all'||(mapFilter==='notinv'&&!f.invoiced)||(mapFilter==='inv'&&f.invoiced)||(mapFilter==='over'&&!f.invoiced&&d>=overdueDays());});
+}
+// list of customers with frames in the part of the map on screen
+function areaList(){
+  const el=$('arealist');if(!el||!map)return;
+  const b=map.getBounds();
+  const fs=mapFrames().filter(f=>b.contains([Number(f.lat),Number(f.lng)]));
+  const by={};fs.forEach(f=>(by[f.customer||'Unknown']=by[f.customer||'Unknown']||[]).push(f));
+  const list=Object.entries(by).map(([n,a])=>({n,a:a.sort((x,y)=>daysSince(y.dateOut)-daysSince(x.dateOut))})).sort((x,y)=>daysSince(y.a[0].dateOut)-daysSince(x.a[0].dateOut));
+  el.innerHTML='<div class="gh gold" style="margin-top:18px">In this area &middot; '+fs.length+' frame'+(fs.length===1?'':'s')+'</div>'+
+    (list.length?list.slice(0,40).map(x=>'<div class="cust"><div class="cust-h" style="cursor:default"><span class="nm">'+esc(x.n)+'</span>'+telLink(custPhone(x.n))+'</div>'+
+      '<div class="cust-b">'+x.a.map(f=>'<div class="fr"><span class="id">'+esc(f.id)+'</span>'+ageBadge(daysSince(f.dateOut))+(f.invoiced?'<span class="badge inv">Invoiced</span>':'')+'<span class="meta">'+esc(f.location)+'</span></div>').join('')+'</div></div>').join('')+
+      (list.length>40?'<p class="muted">Zoom in to see the rest.</p>':'')
+    :'<p class="muted">No frames out in this part of the map. Zoom out or search another area.</p>');
+}
+function mapNearMe(){
+  if(!navigator.geolocation)return toast('Location isn\'t available on this device');
+  toast('Finding you…');
+  navigator.geolocation.getCurrentPosition(p=>{map.setView([p.coords.latitude,p.coords.longitude],10);
+    L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:8,color:'#06050B',fillColor:'#E2BB17',fillOpacity:1,weight:2}).addTo(map).bindPopup('You are here');},
+    ()=>toast('Couldn\'t get your location. Type a postcode instead.',5000),{enableHighAccuracy:true,timeout:10000});
 }
 function drawPins(fit){
   if(!map)return;
   if(mapLayer)map.removeLayer(mapLayer);
   mapLayer=L.markerClusterGroup({maxClusterRadius:40});
-  const fs=D.frames.filter(f=>f.status==='Out'&&f.lat!=null&&f.lng!=null&&f.lat!==''&&(!mapCust||f.customer===mapCust)).filter(f=>{
-    const d=daysSince(f.dateOut);
-    return mapFilter==='all'||(mapFilter==='notinv'&&!f.invoiced)||(mapFilter==='inv'&&f.invoiced)||(mapFilter==='over'&&!f.invoiced&&d>=overdueDays());});
+  const fs=mapFrames();
   fs.forEach(f=>{
     const d=daysSince(f.dateOut);
     const c=f.invoiced?'#8896A8':d>=overdueDays()?'#C62828':d>=warnDays()?'#E2BB17':'#041CFF';
     L.marker([Number(f.lat),Number(f.lng)],{icon:L.divIcon({className:'',html:'<div class="pin" style="background:'+c+'"></div>',iconSize:[16,16]})})
-      .bindPopup('<b>'+esc(f.id)+'</b><br>'+esc(f.customer)+'<br>Out '+fmtD(f.dateOut)+' ('+d+' days)'+(f.invoiced?'<br>Invoiced '+fmtD(f.invoiced):'')+'<br><span style="color:#5A6678">'+esc(f.location)+'</span>')
+      .bindPopup('<b>'+esc(f.id)+'</b><br>'+esc(f.customer)+'<br>Out '+fmtD(f.dateOut)+' ('+d+' days)'+(f.invoiced?'<br>Invoiced '+fmtD(f.invoiced):'')+'<br><span style="color:#5A6678">'+esc(f.location)+'</span><br>'+telLink(custPhone(f.customer)))
       .addTo(mapLayer);
   });
   map.addLayer(mapLayer);
   if(fs.length&&(fit||mapCust)){try{map.fitBounds(mapLayer.getBounds(),{padding:[30,30],maxZoom:12});}catch(e){}}
-  setTimeout(()=>map&&map.invalidateSize(),50);
+  setTimeout(()=>{if(map){map.invalidateSize();areaList();}},60);
 }
 async function mapSearch(){
   const q=$('mappc').value.trim();if(!q)return;
@@ -837,6 +874,7 @@ function openScan(fid){
     $('scan-body').innerHTML='<div class="note">Scan the QR code on the frame with your phone camera. If the tag is damaged, type the frame ID instead.</div>'+
       '<div class="fld"><span class="lbl">Frame ID</span><input class="in" id="mfid" placeholder="e.g. 1200-S-003" autocapitalize="characters" onkeydown="if(event.key===\'Enter\')openScan(this.value.trim().toUpperCase())"></div>'+
       '<button class="btn pri big" onclick="openScan($(\'mfid\').value.trim().toUpperCase())">Open frame</button>'+
+      '<button class="btn big" style="margin-top:12px" onclick="go(\'map\')">'+'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'+' Frame Tracker Map &middot; frames near you</button>'+
       (ROLE==='driver'?'<p class="muted" style="margin-top:20px;text-align:center">Signed in as '+esc(account.username)+'</p>':'');
     return;
   }
