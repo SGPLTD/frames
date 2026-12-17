@@ -267,7 +267,7 @@ const LISTS={frames:'Frames',scans:'Frame Scans',customers:'Frame Customers',typ
 /* column definitions - used by setup to create the lists, and by the app to read/write */
 const SCHEMA={
   frames:[['FrameType','text'],['Status','text'],['Customer','text'],['DateOut','date'],['LastScan','date'],['LastAction','text'],['Location','text'],['Latitude','number'],['Longitude','number'],['InvoicedDate','date'],['CreditDue','bool'],['Notes','note']],
-  scans:[['Action','text'],['Customer','text'],['Driver','text'],['JobNumber','text'],['Notes','note'],['Location','text'],['Latitude','number'],['Longitude','number'],['ScannedAt','date'],['ScannedBy','text'],['EmailSent','text'],['ReturnedAfterInvoice','bool']],
+  scans:[['Action','text'],['Customer','text'],['Driver','text'],['JobNumber','text'],['Notes','note'],['Location','text'],['Latitude','number'],['Longitude','number'],['ScannedAt','date'],['ScannedBy','text'],['EmailSent','text'],['ReturnedAfterInvoice','bool'],['Value','number']],
   customers:[['Email','text'],['Phone','text']],
   types:[['Price','number']],
   drivers:[],
@@ -577,9 +577,33 @@ function renderInvoice(){
     (rows.length?'<div class="tscroll"><table class="t"><thead><tr><th><input type="checkbox" onchange="invAll(this.checked)"></th><th>Customer</th><th>Frame</th><th>Out</th><th>Days</th><th class="num">Value</th></tr></thead><tbody>'+
       rows.map(f=>'<tr class="click" onclick="invTog(\''+esc(f.id)+'\',event)"><td><input type="checkbox" data-id="'+esc(f.id)+'" '+(invSel.has(f.id)?'checked':'')+'></td><td>'+esc(f.customer)+'</td><td><b>'+esc(f.id)+'</b></td><td>'+fmtD(f.dateOut)+'</td><td>'+ageBadge(daysSince(f.dateOut))+'</td><td class="num">'+money(priceOf(f.id,f.type))+'</td></tr>').join('')+
       '</tbody></table></div>':'<div class="note ok">Nothing waiting to be invoiced.</div>')+
+    '<div class="gh gold" style="margin-top:26px">Invoiced to date</div><div id="revenue"><p class="muted">Loading…</p></div>'+
     '<div class="gh" style="margin-top:26px">Totals</div>'+totalsTable()+
     '<div class="sticky-foot noprint '+(rows.length?'':'hidden')+'" id="invfoot"><div class="inner"><span id="invcount" class="muted" style="flex:1"></span><input type="date" class="in" id="invdate" value="'+today+'" style="flex:none;width:auto"><button class="btn pri" style="flex:none" onclick="markInvoiced()">Mark as invoiced</button></div></div>';
   invCount();
+  loadRevenue();
+}
+let REV=null;
+async function loadRevenue(){
+  try{
+    if(!REV){
+      const its=await allItems('scans',"fields/Action eq 'Invoiced' or fields/Action eq 'Credited'");
+      REV=its.map(it=>it.fields).map(f=>{const v=rd('scans',f,'Value');const a=rd('scans',f,'Action');
+        return{id:f.Title,a,d:rd('scans',f,'ScannedAt')||f.Created,v:(v===undefined||v===null||v==='')?(a==='Credited'?-1:1)*priceOf(f.Title):Number(v),c:rd('scans',f,'Customer')||''};});
+    }
+    const el=$('revenue');if(!el)return;
+    if(!REV.length){el.innerHTML='<div class="note">Nothing invoiced yet. Each time you mark frames as invoiced it\'s added here.</div>';return;}
+    const inv=REV.filter(r=>r.a==='Invoiced'),cr=REV.filter(r=>r.a==='Credited');
+    const sum=a=>a.reduce((s,r)=>s+r.v,0);
+    const months={};REV.forEach(r=>{const k=String(r.d).slice(0,7);const m=months[k]=months[k]||{iq:0,iv:0,cq:0,cv:0};if(r.a==='Invoiced'){m.iq++;m.iv+=r.v;}else{m.cq++;m.cv+=r.v;}});
+    const mname=k=>new Date(k+'-01T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+    el.innerHTML='<div class="stats" style="margin:0 0 12px"><div class="stat" style="background:var(--ink);cursor:default"><b>'+money(sum(inv)+sum(cr))+'</b><span>Net invoiced</span></div>'+
+      '<div class="stat" style="background:var(--ink);cursor:default"><b>'+inv.length+'</b><span>Frames invoiced &middot; '+money(sum(inv))+'</span></div>'+
+      (cr.length?'<div class="stat" style="background:var(--ink);cursor:default"><b>'+cr.length+'</b><span>Credited &middot; '+money(-sum(cr))+'</span></div>':'')+'</div>'+
+      '<div class="tscroll"><table class="t"><thead><tr><th>Month</th><th class="num">Frames invoiced</th><th class="num">Invoiced</th><th class="num">Credits</th><th class="num">Net</th></tr></thead><tbody>'+
+      Object.keys(months).sort().reverse().map(k=>{const m=months[k];return '<tr><td>'+mname(k)+'</td><td class="num">'+m.iq+'</td><td class="num">'+money(m.iv)+'</td><td class="num">'+(m.cq?money(m.cv):'')+'</td><td class="num"><b>'+money(m.iv+m.cv)+'</b></td></tr>';}).join('')+
+      '</tbody></table></div><p class="muted" style="margin-top:6px">Every frame marked as invoiced, at the price on the day, less credits. Includes invoices brought across from the Google Sheet.</p>';
+  }catch(e){const el=$('revenue');if(el)el.innerHTML='<div class="note bad">Couldn\'t load the invoice history: '+esc(e.message)+'</div>';}
 }
 function invTog(id,ev){if(ev.target.tagName!=='INPUT'){const cb=document.querySelector('input[data-id="'+CSS.escape(id)+'"]');cb.checked=!cb.checked;}
   const cb=document.querySelector('input[data-id="'+CSS.escape(id)+'"]');cb.checked?invSel.add(id):invSel.delete(id);invCount();}
@@ -596,6 +620,10 @@ async function markInvoiced(){
   try{
     await batch(fs.map(f=>({method:'PATCH',url:'/sites/'+SITE+'/lists/'+LID.frames+'/items/'+f.iid+'/fields',body:toFields('frames',{InvoicedDate:date+'T12:00:00'})})));
     fs.forEach(f=>f.invoiced=date+'T12:00:00Z');
+    // keep a permanent record of each invoice for the "invoiced to date" figures
+    try{await batch(fs.map(f=>({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.scans+'/items',body:{fields:toFields('scans',{Title:f.id,Action:'Invoiced',Customer:f.customer,ScannedAt:date+'T12:00:00',ScannedBy:account.username,Value:priceOf(f.id,f.type)})}})));}
+    catch(e){console.warn('invoice record',e);}
+    REV=null;
     try{await sendMail({to:notify,subject:fs.length+' frame'+(fs.length>1?'s':'')+' marked for invoicing — '+money(total),html:mailInvoiceSummary(fs,date,total),fromShared:false});}
     catch(e){toast('Saved, but the summary email failed: '+e.message,7000);}
     invSel.clear();busy();toast(fs.length+' frame(s) marked as invoiced');renderInvoice();
@@ -604,7 +632,9 @@ async function markInvoiced(){
 async function creditDone(id){
   const f=D.frames.find(x=>x.id===id);if(!f)return;
   if(!confirm('Tick off the credit for '+id+'?'))return;
-  busy('Saving…');try{await updItem('frames',f.iid,{CreditDue:false,InvoicedDate:null,Notes:''});f.credit=false;f.invoiced=null;f.notes='';busy();renderInvoice();}catch(e){busy();toast(e.message,6000);}
+  busy('Saving…');try{await updItem('frames',f.iid,{CreditDue:false,InvoicedDate:null,Notes:''});
+    try{await addItem('scans',{Title:f.id,Action:'Credited',Customer:f.notes||'',ScannedAt:new Date().toISOString(),ScannedBy:account.username,Value:-priceOf(f.id,f.type)});}catch(e){console.warn(e);}
+    REV=null;f.credit=false;f.invoiced=null;f.notes='';busy();renderInvoice();}catch(e){busy();toast(e.message,6000);}
 }
 function totalsTable(){
   const types=[...new Set([...Object.keys(D.types),...D.frames.map(f=>f.type)])].filter(Boolean);
@@ -647,7 +677,7 @@ async function frameDetail(id){
     '<p style="margin-bottom:10px">'+esc(f.type)+' &middot; '+money(priceOf(f.id,f.type))+(f.customer?' &middot; with <b>'+esc(f.customer)+'</b> since '+fmtD(f.dateOut)+' ('+daysSince(f.dateOut)+' days)':'')+(f.invoiced?'<br>Invoiced '+fmtD(f.invoiced):'')+'</p>'+
     (f.location?'<p class="muted" style="margin-bottom:10px">Last seen: '+esc(f.location)+'</p>':'')+
     (scans.length?'<div class="tscroll" style="max-height:340px"><table class="t"><thead><tr><th>When</th><th>Action</th><th>Customer</th><th>Driver</th><th>Email</th></tr></thead><tbody>'+
-      scans.map(s=>'<tr><td>'+fmtDT(rd('scans',s,'ScannedAt'))+'</td><td>'+esc(rd('scans',s,'Action'))+'</td><td>'+esc(rd('scans',s,'Customer'))+(rd('scans',s,'JobNumber')?'<br><span class="muted">Job '+esc(rd('scans',s,'JobNumber'))+'</span>':'')+(rd('scans',s,'Notes')?'<br><span class="muted">'+esc(rd('scans',s,'Notes'))+'</span>':'')+'</td><td>'+esc(rd('scans',s,'Driver'))+'</td><td class="muted">'+esc(rd('scans',s,'EmailSent'))+'</td></tr>').join('')+'</tbody></table></div>'
+      scans.map(s=>'<tr><td>'+fmtDT(rd('scans',s,'ScannedAt'))+'</td><td>'+esc(rd('scans',s,'Action'))+(rd('scans',s,'Value')?'<br><span class="muted">'+money(rd('scans',s,'Value'))+'</span>':'')+'</td><td>'+esc(rd('scans',s,'Customer'))+(rd('scans',s,'JobNumber')?'<br><span class="muted">Job '+esc(rd('scans',s,'JobNumber'))+'</span>':'')+(rd('scans',s,'Notes')?'<br><span class="muted">'+esc(rd('scans',s,'Notes'))+'</span>':'')+'</td><td>'+esc(rd('scans',s,'Driver'))+'</td><td class="muted">'+esc(rd('scans',s,'EmailSent'))+'</td></tr>').join('')+'</tbody></table></div>'
       :'<p class="muted">No scans logged for this frame yet.</p>')+
     '<div class="row" style="margin-top:14px"><button class="btn" onclick="modal();openScan(\''+esc(id)+'\')">Log a scan for this frame</button><button class="btn" onclick="qrPrint([\''+esc(id)+'\'])">Print QR code</button><button class="btn" onclick="modal()">Close</button></div>');
 }
@@ -951,10 +981,12 @@ async function showSetup(missing){
   show('v-setup');
   try{await findLists();}catch(e){}
   const have=Object.keys(LISTS).filter(k=>LID[k]);
+  let colsMissing=[];
+  try{for(const k of have){await loadCols(k);SCHEMA[k].forEach(([n])=>{if(!col(k,n))colsMissing.push(LISTS[k]+': '+n);});}}catch(e){}
   $('setup-body').innerHTML=
     '<div class="note">This page is only needed once, to create the SharePoint lists and bring the frames and customers across from the Google Sheet. Nothing here is published, and the Sheet is read on this computer only.</div>'+
     '<div class="gh gold">1 &middot; SharePoint lists</div><div class="panel">'+Object.entries(LISTS).map(([k,n])=>'<div>'+(LID[k]?'&#9989;':'&#11036;')+' '+esc(n)+'</div>').join('')+
-      (have.length<6?'<p class="muted" style="margin:10px 0">Creating lists needs the "Sites.Manage.All" permission. If you get a permissions message, ask IT to approve it for the app, or create the lists by hand from the setup guide.</p><button class="btn pri" onclick="setupLists()">Create the missing lists</button>':'<p class="muted" style="margin-top:8px">All lists are there.</p>')+'</div>'+
+      (have.length<6?'<p class="muted" style="margin:10px 0">Creating lists needs the "Sites.Manage.All" permission. If you get a permissions message, ask IT to approve it for the app, or create the lists by hand from the setup guide.</p><button class="btn pri" onclick="setupLists()">Create the missing lists</button>':(colsMissing.length?'<p class="muted" style="margin:10px 0">The lists need a small update ('+esc(colsMissing.join(', '))+').</p><button class="btn pri" onclick="setupLists()">Update the lists</button>':'<p class="muted" style="margin-top:8px">All lists are there and up to date.</p>'))+'</div>'+
     '<div class="gh">2 &middot; Bring data across</div><div class="panel"><p style="margin-bottom:10px">Choose the Google Sheet export (<b>SGP FRAME TRACKER MASTER.xlsx</b>). This copies the frames (with who has them now), the customers, the driver names and, if ticked, every scan from the Logs tab.</p>'+
       '<input type="file" id="imp-file" accept=".xlsx" class="in" '+(have.length<6?'disabled':'')+'><label style="display:block;margin:10px 0 4px"><input type="checkbox" id="imp-history" checked> Bring the scan history across too, so you can compare with the old system</label><label style="display:block;margin:0 0 10px"><input type="checkbox" id="imp-skiptest" checked> Leave out test frames (TEST-001, TEST-999, Test 1)</label>'+
       '<button class="btn pri" onclick="setupImport()" '+(have.length<6?'disabled':'')+'>Check the file</button><div id="imp-out"></div></div>'+
@@ -967,7 +999,16 @@ async function setupLists(){
     await getSite();await findLists();
     const S=['Sites.Manage.All'];
     for(const [k,n] of Object.entries(LISTS)){
-      if(LID[k])continue;
+      if(LID[k]){
+        await loadCols(k);
+        for(const [name,t] of SCHEMA[k]){
+          if(col(k,name))continue;
+          busy('Updating '+n+'…');
+          await g('/sites/'+SITE+'/lists/'+LID[k]+'/columns',{method:'POST',body:Object.assign({name,displayName:name.replace(/([a-z])([A-Z])/g,'$1 $2')},
+            t==='number'?{number:{}}:t==='date'?{dateTime:{format:'dateTime'}}:t==='bool'?{boolean:{}}:t==='note'?{text:{allowMultipleLines:true}}:{text:{}})},S);
+        }
+        continue;
+      }
       busy('Creating '+n+'…');
       const cols=SCHEMA[k].map(([name,t])=>Object.assign({name,displayName:name.replace(/([a-z])([A-Z])/g,'$1 $2')},
         t==='number'?{number:{}}:t==='date'?{dateTime:{format:'dateTime'}}:t==='bool'?{boolean:{}}:t==='note'?{text:{allowMultipleLines:true}}:{text:{}}));
@@ -1021,16 +1062,22 @@ async function setupImport(){
         Notes:String(pick(r,'Notes')).trim(),Location:String(pick(r,'Location')).trim(),Latitude:pick(r,'Latitude'),Longitude:pick(r,'Longitude'),ScannedAt:t,
         ScannedBy:'Google Sheet (imported)',EmailSent:em||'',ReturnedAfterInvoice:norm(pick(r,'Returned after invoice'))==='yes'});});
   }
+  // past invoices: every Logs row with an invoiced date
+  const pastInv=[];
+  logs.forEach(r=>{const id=String(pick(r,'Frame ID')).trim();const d=dt(pick(r,'Invoiced Date'));if(!id||!d||isNaN(d))return;if(skip&&/^test/i.test(id))return;
+    pastInv.push({Title:id,Action:'Invoiced',Customer:String(pick(r,'Customer')).trim(),ScannedAt:d,ScannedBy:'Google Sheet (invoice)',Value:priceOf(id)});});
   // what's already there
   await Promise.all(['frames','customers','drivers','scans'].map(loadCols));
+  const invThere=(await allItems('scans',"fields/ScannedBy eq 'Google Sheet (invoice)'")).length;
   const [ef,ec,ed,es]=await Promise.all([allItems('frames'),allItems('customers'),allItems('drivers'),hist.length?allItems('scans',"fields/ScannedBy eq 'Google Sheet (imported)'"):Promise.resolve([])]);
   const has=(arr,t)=>arr.some(it=>norm(it.fields.Title)===norm(t));
-  IMP={frames:frames.filter(f=>!has(ef,f.Title)),customers:customers.filter(c=>!has(ec,c.Title)),drivers:drv.filter(d=>!has(ed,d)),history:es.length?[]:hist,historyThere:es.length};
+  IMP={frames:frames.filter(f=>!has(ef,f.Title)),customers:customers.filter(c=>!has(ec,c.Title)),drivers:drv.filter(d=>!has(ed,d)),history:es.length?[]:hist,historyThere:es.length,invoices:invThere?[]:pastInv,invoicesThere:invThere};
   const sgp=customers.filter(c=>/specialistglass\.co\.uk$/i.test(c.Email)).length;
   const outN=frames.filter(f=>f.Status==='Out').length;
   $('imp-out').innerHTML='<div class="note" style="margin-top:12px"><b>Ready to copy:</b><br>'+IMP.frames.length+' frames ('+outN+' out with customers, '+frames.filter(f=>f.CreditDue).length+' flagged for credit)'+(frames.length-IMP.frames.length?' · '+(frames.length-IMP.frames.length)+' already there':'')+
     '<br>'+IMP.customers.length+' customers'+(customers.length-IMP.customers.length?' · '+(customers.length-IMP.customers.length)+' already there':'')+
     '<br>'+IMP.drivers.length+' driver names: '+esc(IMP.drivers.join(', '))+
+    (pastInv.length?'<br>'+(IMP.invoicesThere?'Past invoices already copied':IMP.invoices.length+' past invoices ('+money(IMP.invoices.reduce((s,x)=>s+x.Value,0))+') for the invoiced-to-date figures'):'')+
     (hist.length?'<br>'+(IMP.historyThere?'Scan history already copied ('+IMP.historyThere+' scans), so it won\'t be added again':IMP.history.length+' scans from the old system (Logs tab)'):'')+'</div>'+
     (sgp?'<div class="note warn">'+sgp+' customers have an SGP email address rather than their own. Emails to them will come to the office until real addresses are added.</div>':'')+
     '<div class="prog hidden" id="imp-prog"><div></div></div><button class="btn pri" id="imp-go" onclick="setupImportGo()">Copy into SharePoint</button>';
@@ -1041,6 +1088,7 @@ async function setupImportGo(){
   IMP.frames.forEach(f=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.frames+'/items',body:{fields:toFields('frames',f)}}));
   IMP.customers.forEach(c=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.customers+'/items',body:{fields:toFields('customers',c)}}));
   IMP.drivers.forEach(d=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.drivers+'/items',body:{fields:{Title:d}}}));
+  IMP.invoices.forEach(h=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.scans+'/items',body:{fields:toFields('scans',h)}}));
   IMP.history.forEach(h=>reqs.push({method:'POST',url:'/sites/'+SITE+'/lists/'+LID.scans+'/items',body:{fields:toFields('scans',h)}}));
   try{
     await batch(reqs,(n,t)=>{$('imp-prog').firstChild.style.width=Math.round(n/t*100)+'%';});
